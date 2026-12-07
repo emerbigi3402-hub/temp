@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบบันทึกและรายงานอุณหภูมิ (A4 แนวนอน)</title>
+
+  <!-- ฟอนต์ Sarabun & ไอคอน -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- html2pdf สำหรับสร้างไฟล์ PDF A4 แนวนอนแบบแท้จริงส่งเข้า LINE -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    :root {
+      --mint-50: #f0fdf9;
+      --mint-100: #ccfbf1;
+      --mint-200: #99f6e4;
+      --mint-500: #14b8a6;
+      --mint-600: #0d9488;
+      --mint-700: #0f766e;
+      --slate-800: #1e293b;
+      --slate-600: #475569;
+      --border-soft: #cbd5e1;
+    }
+
+    * {
+      font-family: 'Sarabun', sans-serif;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(135deg, var(--mint-50) 0%, #e6fffa 50%, #f8fafc 100%);
+      color: var(--slate-800);
+      font-size: 16px;
+      min-height: 100vh;
+      margin: 0;
+      padding-bottom: 40px;
+    }
+
+    /* ส่วนควบคุม (ซ่อนตอนพิมพ์/ออก PDF) */
+    .control-panel {
+      max-width: 1280px;
+      margin: 20px auto;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--mint-200);
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(13, 148, 136, 0.08);
+      padding: 20px 24px;
+    }
+
+    .app-header-badge {
+      background: linear-gradient(135deg, var(--mint-600), var(--mint-500));
+      color: #fff;
+      border-radius: 14px;
+      padding: 10px 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+    }
+
+    .form-label {
+      font-weight: 600;
+      color: var(--mint-700);
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+    }
+
+    .form-control, .form-select {
+      border-radius: 12px;
+      border: 1px solid #b2f5ea;
+      padding: 8px 12px;
+      font-size: 0.98rem;
+    }
+
+    .form-control:focus, .form-select:focus {
+      border-color: var(--mint-500);
+      box-shadow: 0 0 0 0.2rem rgba(20, 184, 166, 0.2);
+    }
+
+    .btn-mint {
+      background: linear-gradient(135deg, var(--mint-600), var(--mint-500));
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 9px 18px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .btn-mint:hover {
+      background: linear-gradient(135deg, var(--mint-700), var(--mint-600));
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    .btn-pdf {
+      background: #0f766e;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 9px 20px;
+      font-weight: 700;
+      transition: all 0.2s ease;
+    }
+
+    .btn-pdf:hover {
+      background: #115e59;
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    .btn-outline-mint {
+      border: 1.5px solid var(--mint-600);
+      color: var(--mint-700);
+      background: #fff;
+      border-radius: 12px;
+      padding: 9px 16px;
+      font-weight: 600;
+    }
+
+    .btn-outline-mint:hover {
+      background: var(--mint-50);
+      color: var(--mint-700);
+    }
+
+    /* พื้นที่เอกสาร A4 แนวนอน (297mm x 210mm) */
+    #report-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 10px 16px;
+    }
+
+    .a4-landscape-page {
+      width: 297mm;
+      min-height: 209mm;
+      background: #ffffff;
+      padding: 10mm 12mm;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+      border-radius: 6px;
+      position: relative;
+      page-break-after: always;
+      break-after: page;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .a4-landscape-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    .doc-title {
+      text-align: center;
+      font-size: 18pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .doc-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5pt;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1.5px solid #0f766e;
+    }
+
+    .temp-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 9pt;
+    }
+
+    .temp-table th,
+    .temp-table td {
+      border: 1px solid #334155;
+      text-align: center;
+      padding: 2px 1px;
+      vertical-align: middle;
+      height: 20px;
+    }
+
+    .temp-table thead th {
+      background-color: #e6fffa;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .temp-table td.label-col {
+      width: 78px;
+      text-align: left;
+      padding-left: 5px;
+      font-weight: 600;
+      background-color: #f8fafc;
+    }
+
+    .temp-table td.editable-cell {
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .temp-table td.editable-cell:hover {
+      background-color: #ccfbf1;
+    }
+
+    .cell-input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-size: 8.5pt;
+      font-family: 'Sarabun', sans-serif;
+      padding: 0;
+      outline: none;
+    }
+
+    .cell-input:focus {
+      background: #fef9c3;
+      font-weight: 700;
+    }
+
+    .weekend-col {
+      background-color: #fff1f2 !important;
+      color: #be123c;
+    }
+
+    .out-of-range {
+      background-color: #fee2e2 !important;
+      color: #b91c1c !important;
+      font-weight: 700;
+    }
+
+    .doc-footer {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 10.5pt;
+    }
+
+    .sign-box {
+      text-align: center;
+      min-width: 210px;
+    }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      body {
+        background: #fff;
+        padding: 0;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #report-wrapper {
+        padding: 0;
+        gap: 0;
+      }
+      .a4-landscape-page {
+        box-shadow: none;
+        border-radius: 0;
+        width: 297mm;
+        height: 210mm;
+        margin: 0;
+        padding: 8mm 10mm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- แผงควบคุมหลัก -->
+  <div class="control-panel no-print">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="app-header-badge">
+        <i class="bi bi-thermometer-half fs-5"></i>
+        <span>บันทึกอุณหภูมิประจำเดือน (A4 แนวนอน)</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-mint" onclick="fillDemoData()">
+          <i class="bi bi-magic me-1"></i> เติมข้อมูลตัวอย่าง
+        </button>
+        <button type="button" class="btn btn-outline-mint" onclick="clearAllData()">
+          <i class="bi bi-trash3 me-1"></i> ล้างค่า
+        </button>
+        <button type="button" id="btnExportPdf" class="btn btn-pdf" onclick="exportLandscapePDF()">
+          <i class="bi bi-file-earmark-pdf-fill me-1"></i> PDF
+        </button>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-3">
+        <label class="form-label">เลือกเดือน-ปีเริ่มต้น</label>
+        <input type="month" id="startMonth" class="form-control" onchange="renderPages()" />
+      </div>
+
+      <div class="col-md-2">
+        <label class="form-label">ย้อนหลังกี่เดือน</label>
+        <select id="backMonths" class="form-select" onchange="renderPages()">
+          <option value="1">1 เดือน (1 แผ่น)</option>
+          <option value="2">2 เดือน (2 แผ่น)</option>
+          <option value="3">3 เดือน (3 แผ่น)</option>
+          <option value="6" selected>6 เดือน (6 แผ่น)</option>
+          <option value="9">9 เดือน (9 แผ่น)</option>
+          <option value="12">12 เดือน (12 แผ่น)</option>
+        </select>
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label">จุดตรวจวัด / ตู้เย็น / ห้อง</label>
+        <input type="text" id="locationName" class="form-control" value="หน่วยไตเทียม / ตู้เย็นยาและวัคซีน (2–8 °C)" oninput="syncMeta()" />
+      </div>
+
+      <div class="col-md-2">
+        <label class="form-label">เกณฑ์ต่ำสุด (°C)</label>
+        <input type="number" step="0.1" id="minTemp" class="form-control" value="2.0" onchange="renderPages()" />
+      </div>
+
+      <div class="col-md-2">
+        <label class="form-label">เกณฑ์สูงสุด (°C)</label>
+        <input type="number" step="0.1" id="maxTemp" class="form-control" value="8.0" onchange="renderPages()" />
+      </div>
+    </div>
+  </div>
+
+  <!-- พื้นที่แสดงหน้า A4 แนวนอนตามจำนวนเดือนที่เลือก -->
+  <div id="report-wrapper"></div>
+
+  <script>
+    const STORAGE_KEY = 'temp_log_a4_landscape_v1';
+    const THAI_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+    const THAI_DAYS_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+
+    // ค่าเริ่มต้น: เดือนปัจจุบัน (ธันวาคม 2026) และย้อนหลัง 6 เดือน
+    (function initDefaults() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      document.getElementById('startMonth').value = `${yyyy}-${mm}`;
+      renderPages();
+    })();
+
+    function loadStorage() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveStorage(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    // สร้างรายการเดือนย้อนหลัง N เดือน นับจากเดือนเริ่มต้น (เช่น 6 เดือน -> 6 เดือน)
+    function getMonthList(startMonthStr, count) {
+      const [yearStr, monthStr] = startMonthStr.split('-');
+      let year = parseInt(yearStr, 10);
+      let monthIndex = parseInt(monthStr, 10) - 1; // 0-11
+
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const d = new Date(year, monthIndex - i, 1);
+        const y = d.getFullYear();
+        const m = d.getMonth();
+        const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+        list.push({
+          key,
+          year: y,
+          month: m,
+          thaiMonth: THAI_MONTHS[m],
+          thaiYear: y + 543,
+          daysInMonth: new Date(y, m + 1, 0).getDate()
+        });
+      }
+      return list;
+    }
+
+    function checkTempRange(valStr, minT, maxT) {
+      if (valStr === '' || valStr === null || valStr === undefined) return false;
+      const num = parseFloat(valStr);
+      if (Number.isNaN(num)) return false;
+      return num < minT || num > maxT;
+    }
+
+    function renderPages() {
+      const startVal = document.getElementById('startMonth').value || '2026-12';
+      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
+      const locationName = document.getElementById('locationName').value || '-';
+      const minTemp = parseFloat(document.getElementById('minTemp').value);
+      const maxTemp = parseFloat(document.getElementById('maxTemp').value);
+
+      const months = getMonthList(startVal, backCount);
+      const store = loadStorage();
+      const wrapper = document.getElementById('report-wrapper');
+      wrapper.innerHTML = '';
+
+      months.forEach((mObj, pageIdx) => {
+        const monthData = store[mObj.key] || {};
+        const pageEl = document.createElement('section');
+        pageEl.className = 'a4-landscape-page';
+        pageEl.dataset.monthKey = mObj.key;
+
+        // สร้างหัวตารางวันที่ 1..31
+        let dayHeaderHtml = `<th style="width:86px;" rowspan="2">รายการบันทึก</th>`;
+        let dowRowHtml = '';
+
+        for (let day = 1; day <= 31; day++) {
+          if (day <= mObj.daysInMonth) {
+            const dow = new Date(mObj.year, mObj.month, day).getDay();
+            const isWeekend = (dow === 0 || dow === 6);
+            const wkClass = isWeekend ? 'weekend-col' : '';
+            dayHeaderHtml += `<th class="${wkClass}">${day}</th>`;
+            dowRowHtml += `<th class="${wkClass}" style="font-size:8pt;">${THAI_DAYS_SHORT[dow]}</th>`;
+          } else {
+            dayHeaderHtml += `<th style="background:#f1f5f9;color:#94a3b8;">-</th>`;
+            dowRowHtml += `<th style="background:#f1f5f9;color:#94a3b8;">-</th>`;
+          }
+        }
+
+        const rowsConfig = [
+          { id: 'am', label: 'เช้า (°C)' },
+          { id: 'pm', label: 'บ่าย (°C)' },
+          { id: 'min', label: 'ต่ำสุด (°C)' },
+          { id: 'max', label: 'สูงสุด (°C)' },
+          { id: 'staff', label: 'ผู้ตรวจ' }
+        ];
+
+        let bodyRowsHtml = '';
+        rowsConfig.forEach(r => {
+          let cellsHtml = `<td class="label-col">${r.label}</td>`;
+          for (let day = 1; day <= 31; day++) {
+            if (day <= mObj.daysInMonth) {
+              const cellKey = `${day}_${r.id}`;
+              const val = monthData[cellKey] || '';
+              const isTempRow = (r.id === 'am' || r.id === 'pm' || r.id === 'min' || r.id === 'max');
+              const outRange = isTempRow && checkTempRange(val, minTemp, maxTemp);
+              const alertClass = outRange ? 'out-of-range' : '';
+
+              cellsHtml += `
+                <td class="editable-cell ${alertClass}">
+                  <input
+                    type="text"
+                    class="cell-input ${alertClass}"
+                    value="${escapeAttr(val)}"
+                    data-month="${mObj.key}"
+                    data-cell="${cellKey}"
+                    data-temp="${isTempRow ? '1' : '0'}"
+                    onchange="handleCellChange(this)"
+                  />
+                </td>
+              `;
+            } else {
+              cellsHtml += `<td style="background:#f8fafc;"></td>`;
+            }
+          }
+          bodyRowsHtml += `<tr>${cellsHtml}</tr>`;
+        });
+
+        const noteVal = monthData['_note'] || '';
+
+        pageEl.innerHTML = `
+          <div>
+            <div class="doc-title">แบบบันทึกอุณหภูมิประจำเดือน ${mObj.thaiMonth} พ.ศ. ${mObj.thaiYear}</div>
+            <div class="doc-meta">
+              <div><strong>จุดตรวจวัด:</strong> <span class="meta-location">${escapeHtml(locationName)}</span></div>
+              <div><strong>ช่วงอุณหภูมิปกติ:</strong> ${minTemp} – ${maxTemp} °C</div>
+              <div><strong>แผ่นที่:</strong> ${pageIdx + 1} / ${months.length}</div>
+            </div>
+
+            <table class="temp-table">
+              <thead>
+                <tr>${dayHeaderHtml}</tr>
+                <tr>${dowRowHtml}</tr>
+              </thead>
+              <tbody>
+                ${bodyRowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="doc-footer">
+            <div style="flex:1; margin-right:20px;">
+              <strong>หมายเหตุ / การแก้ไขเมื่ออุณหภูมิออกนอกเกณฑ์:</strong>
+              <input
+                type="text"
+                class="form-control form-control-sm mt-1"
+                style="border-radius:6px; font-size:10pt;"
+                placeholder="บันทึกการดำเนินการแก้ไข (ถ้ามี)..."
+                value="${escapeAttr(noteVal)}"
+                data-month="${mObj.key}"
+                onchange="handleNoteChange(this)"
+              />
+            </div>
+            <div class="sign-box">
+              <div>ลงชื่อ ....................................................... ผู้รับรองผล</div>
+              <div class="text-muted" style="font-size:9.5pt;">หัวหน้าหน่วยงาน / ผู้รับผิดชอบ</div>
+            </div>
+          </div>
+        `;
+
+        wrapper.appendChild(pageEl);
+      });
+    }
+
+    function syncMeta() {
+      const locationName = document.getElementById('locationName').value || '-';
+      document.querySelectorAll('.meta-location').forEach(el => {
+        el.textContent = locationName;
+      });
+    }
+
+    function handleCellChange(inputEl) {
+      const monthKey = inputEl.dataset.month;
+      const cellKey = inputEl.dataset.cell;
+      const isTemp = inputEl.dataset.temp === '1';
+      const minTemp = parseFloat(document.getElementById('minTemp').value);
+      const maxTemp = parseFloat(document.getElementById('maxTemp').value);
+
+      const store = loadStorage();
+      if (!store[monthKey]) store[monthKey] = {};
+      store[monthKey][cellKey] = inputEl.value.trim();
+      saveStorage(store);
+
+      if (isTemp) {
+        const bad = checkTempRange(inputEl.value.trim(), minTemp, maxTemp);
+        inputEl.classList.toggle('out-of-range', bad);
+        inputEl.parentElement.classList.toggle('out-of-range', bad);
+      }
+    }
+
+    function handleNoteChange(inputEl) {
+      const monthKey = inputEl.dataset.month;
+      const store = loadStorage();
+      if (!store[monthKey]) store[monthKey] = {};
+      store[monthKey]['_note'] = inputEl.value;
+      saveStorage(store);
+    }
+
+    function fillDemoData() {
+      const startVal = document.getElementById('startMonth').value || '2026-12';
+      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
+      const months = getMonthList(startVal, backCount);
+      const store = loadStorage();
+
+      months.forEach((mObj, idx) => {
+        if (!store[mObj.key]) store[mObj.key] = {};
+        for (let day = 1; day <= mObj.daysInMonth; day++) {
+          const baseAm = (4.2 + ((day + idx) % 15) * 0.1).toFixed(1);
+          const basePm = (4.8 + ((day * 2 + idx) % 18) * 0.1).toFixed(1);
+          const baseMin = (3.5 + ((day + idx) % 10) * 0.1).toFixed(1);
+          const baseMax = (5.8 + ((day + idx) % 14) * 0.1).toFixed(1);
+
+          store[mObj.key][`${day}_am`] = baseAm;
+          store[mObj.key][`${day}_pm`] = basePm;
+          store[mObj.key][`${day}_min`] = baseMin;
+          store[mObj.key][`${day}_max`] = baseMax;
+          store[mObj.key][`${day}_staff`] = (day % 2 === 0) ? 'อ้อม' : 'สุกัญญา';
+        }
+      });
+
+      saveStorage(store);
+      renderPages();
+      Swal.fire({
+        icon: 'success',
+        title: 'เติมข้อมูลตัวอย่างเรียบร้อย',
+        text: `สร้างข้อมูลครบทั้ง ${months.length} เดือน (${months.length} แผ่น A4 แนวนอน)`,
+        confirmButtonColor: '#0d9488'
+      });
+    }
+
+    function clearAllData() {
+      Swal.fire({
+        title: 'ยืนยันการล้างข้อมูล?',
+        text: 'ข้อมูลอุณหภูมิที่บันทึกไว้ทั้งหมดจะถูกล้าง',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'ล้างข้อมูล',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#dc2626'
+      }).then(res => {
+        if (res.isConfirmed) {
+          localStorage.removeItem(STORAGE_KEY);
+          renderPages();
+        }
+      });
+    }
+
+    // สร้างไฟล์ PDF ขนาด A4 แนวนอน (ครบทุกหน้าตามจำนวนเดือนที่เลือก) เพื่อดาวน์โหลดและส่งเข้า LINE
+    async function exportLandscapePDF() {
+      const startVal = document.getElementById('startMonth').value || '2026-12';
+      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
+      const fileName = `บันทึกอุณหภูมิ_ย้อนหลัง_${backCount}_เดือน_${startVal}.pdf`;
+
+      Swal.fire({
+        title: 'กำลังสร้างไฟล์ PDF (A4 แนวนอน)...',
+        html: `กำลังจัดหน้าจำนวน <b>${backCount}</b> แผ่น กรุณารอสักครู่`,
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      // สร้าง container ชั่วคราวเพื่อให้แต่ละแผ่นเป็น A4 แนวนอนพอดีหน้า
+      const tempContainer = document.createElement('div');
+      tempContainer.style.position = 'fixed';
+      tempContainer.style.left = '-9999px';
+      tempContainer.style.top = '0';
+      tempContainer.style.width = '297mm';
+
+      const pages = document.querySelectorAll('#report-wrapper .a4-landscape-page');
+      pages.forEach((p, index) => {
+        const clone = p.cloneNode(true);
+        // ซิงก์ค่า input ใน clone ให้ตรงกับหน้าจริง
+        const origInputs = p.querySelectorAll('input');
+        const cloneInputs = clone.querySelectorAll('input');
+        origInputs.forEach((inp, i) => {
+          if (cloneInputs[i]) cloneInputs[i].setAttribute('value', inp.value);
+        });
+
+        clone.style.width = '297mm';
+        clone.style.height = '209.5mm';
+        clone.style.minHeight = '209.5mm';
+        clone.style.margin = '0';
+        clone.style.padding = '8mm 10mm';
+        clone.style.boxShadow = 'none';
+        clone.style.borderRadius = '0';
+        if (index < pages.length - 1) {
+          clone.style.pageBreakAfter = 'always';
+          clone.style.breakAfter = 'page';
+        }
+        tempContainer.appendChild(clone);
+      });
+
+      document.body.appendChild(tempContainer);
+
+      const opt = {
+        margin: 0,
+        filename: fileName,
+        image: { type: 'jpeg', quality: 0.96 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          letterRendering: true
+        },
+        jsPDF: {
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'landscape'
+        },
+        pagebreak: { mode: ['css', 'legacy'] }
+      };
+
+      try {
+        await html2pdf().set(opt).from(tempContainer).save();
+        Swal.fire({
+          icon: 'success',
+          title: 'สร้างไฟล์ PDF สำเร็จ',
+          text: `ดาวน์โหลดไฟล์ "${fileName}" (${backCount} แผ่น A4 แนวนอน) แล้ว สามารถแนบไฟล์ส่งเข้า LINE ได้ทันที`,
+          confirmButtonColor: '#0d9488'
+        });
+      } catch (err) {
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาดในการสร้าง PDF',
+          text: err.message || 'กรุณาลองใหม่อีกครั้ง'
+        });
+      } finally {
+        document.body.removeChild(tempContainer);
+      }
+    }
+  </script>
+</body>
+</html>
