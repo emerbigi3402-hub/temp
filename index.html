@@ -3,16 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบบันทึกและรายงานอุณหภูมิ (A4 แนวนอน)</title>
+  <title>ระบบบันทึกและรายงานอุณหภูมิ (A4 แนวนอน + Apps Script)</title>
 
-  <!-- ฟอนต์ Sarabun & ไอคอน -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <!-- html2pdf สำหรับสร้างไฟล์ PDF A4 แนวนอนแบบแท้จริงส่งเข้า LINE -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
@@ -24,8 +22,6 @@
       --mint-600: #0d9488;
       --mint-700: #0f766e;
       --slate-800: #1e293b;
-      --slate-600: #475569;
-      --border-soft: #cbd5e1;
     }
 
     * {
@@ -42,7 +38,6 @@
       padding-bottom: 40px;
     }
 
-    /* ส่วนควบคุม (ซ่อนตอนพิมพ์/ออก PDF) */
     .control-panel {
       max-width: 1280px;
       margin: 20px auto;
@@ -89,15 +84,13 @@
       color: #fff;
       border: none;
       border-radius: 12px;
-      padding: 9px 18px;
+      padding: 9px 16px;
       font-weight: 600;
-      transition: all 0.2s ease;
     }
 
     .btn-mint:hover {
       background: linear-gradient(135deg, var(--mint-700), var(--mint-600));
       color: #fff;
-      transform: translateY(-1px);
     }
 
     .btn-pdf {
@@ -107,13 +100,11 @@
       border-radius: 12px;
       padding: 9px 20px;
       font-weight: 700;
-      transition: all 0.2s ease;
     }
 
     .btn-pdf:hover {
       background: #115e59;
       color: #fff;
-      transform: translateY(-1px);
     }
 
     .btn-outline-mint {
@@ -121,7 +112,7 @@
       color: var(--mint-700);
       background: #fff;
       border-radius: 12px;
-      padding: 9px 16px;
+      padding: 9px 14px;
       font-weight: 600;
     }
 
@@ -130,7 +121,6 @@
       color: var(--mint-700);
     }
 
-    /* พื้นที่เอกสาร A4 แนวนอน (297mm x 210mm) */
     #report-wrapper {
       display: flex;
       flex-direction: column;
@@ -208,7 +198,6 @@
     }
 
     .temp-table td.editable-cell {
-      cursor: pointer;
       padding: 0;
     }
 
@@ -259,6 +248,15 @@
       min-width: 210px;
     }
 
+    .sync-badge {
+      font-size: 0.85rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ccfbf1;
+      color: #0f766e;
+      font-weight: 600;
+    }
+
     @media print {
       @page {
         size: A4 landscape;
@@ -288,19 +286,27 @@
 </head>
 <body>
 
-  <!-- แผงควบคุมหลัก -->
   <div class="control-panel no-print">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <div class="app-header-badge">
-        <i class="bi bi-thermometer-half fs-5"></i>
-        <span>บันทึกอุณหภูมิประจำเดือน (A4 แนวนอน)</span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="app-header-badge">
+          <i class="bi bi-thermometer-half fs-5"></i>
+          <span>บันทึกอุณหภูมิประจำเดือน (A4 แนวนอน)</span>
+        </div>
+        <span id="syncStatus" class="sync-badge">
+          <i class="bi bi-cloud-check me-1"></i> พร้อมเชื่อมต่อ Apps Script
+        </span>
       </div>
+
       <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-outline-mint" onclick="fillDemoData()">
-          <i class="bi bi-magic me-1"></i> เติมข้อมูลตัวอย่าง
+        <button type="button" class="btn btn-outline-mint" onclick="fetchFromAppsScript(true)">
+          <i class="bi bi-cloud-download me-1"></i> ดึงข้อมูลใหม่
         </button>
-        <button type="button" class="btn btn-outline-mint" onclick="clearAllData()">
-          <i class="bi bi-trash3 me-1"></i> ล้างค่า
+        <button type="button" class="btn btn-mint" onclick="saveAllToAppsScript()">
+          <i class="bi bi-cloud-upload me-1"></i> บันทึกข้อมูล
+        </button>
+        <button type="button" class="btn btn-outline-mint" onclick="fillDemoData()">
+          <i class="bi bi-magic me-1"></i> เติมตัวอย่าง
         </button>
         <button type="button" id="btnExportPdf" class="btn btn-pdf" onclick="exportLandscapePDF()">
           <i class="bi bi-file-earmark-pdf-fill me-1"></i> PDF
@@ -311,12 +317,12 @@
     <div class="row g-3">
       <div class="col-md-3">
         <label class="form-label">เลือกเดือน-ปีเริ่มต้น</label>
-        <input type="month" id="startMonth" class="form-control" onchange="renderPages()" />
+        <input type="month" id="startMonth" class="form-control" onchange="onFilterChange()" />
       </div>
 
       <div class="col-md-2">
         <label class="form-label">ย้อนหลังกี่เดือน</label>
-        <select id="backMonths" class="form-select" onchange="renderPages()">
+        <select id="backMonths" class="form-select" onchange="onFilterChange()">
           <option value="1">1 เดือน (1 แผ่น)</option>
           <option value="2">2 เดือน (2 แผ่น)</option>
           <option value="3">3 เดือน (3 แผ่น)</option>
@@ -343,27 +349,27 @@
     </div>
   </div>
 
-  <!-- พื้นที่แสดงหน้า A4 แนวนอนตามจำนวนเดือนที่เลือก -->
   <div id="report-wrapper"></div>
 
   <script>
-    const STORAGE_KEY = 'temp_log_a4_landscape_v1';
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxFGkThxByXSP7KDQoUXMi_Iw7dHC3rb7_0eBymuKSKCx3QGVffC5iZQzqTfSmqbF665Q/exec';
+    const STORAGE_KEY = 'temp_log_a4_landscape_gas_v1';
     const THAI_MONTHS = [
       'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
       'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
     ];
     const THAI_DAYS_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 
-    // ค่าเริ่มต้น: เดือนปัจจุบัน (ธันวาคม 2026) และย้อนหลัง 6 เดือน
-    (function initDefaults() {
+    (async function initApp() {
       const now = new Date();
       const yyyy = now.getFullYear();
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       document.getElementById('startMonth').value = `${yyyy}-${mm}`;
       renderPages();
+      await fetchFromAppsScript(false);
     })();
 
-    function loadStorage() {
+    function loadLocal() {
       try {
         return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
       } catch {
@@ -371,15 +377,21 @@
       }
     }
 
-    function saveStorage(data) {
+    function saveLocal(data) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
 
-    // สร้างรายการเดือนย้อนหลัง N เดือน นับจากเดือนเริ่มต้น (เช่น 6 เดือน -> 6 เดือน)
+    function setSyncBadge(text, isError = false) {
+      const badge = document.getElementById('syncStatus');
+      badge.innerHTML = `<i class="bi ${isError ? 'bi-exclamation-triangle' : 'bi-cloud-check'} me-1"></i> ${text}`;
+      badge.style.background = isError ? '#fee2e2' : '#ccfbf1';
+      badge.style.color = isError ? '#b91c1c' : '#0f766e';
+    }
+
     function getMonthList(startMonthStr, count) {
       const [yearStr, monthStr] = startMonthStr.split('-');
-      let year = parseInt(yearStr, 10);
-      let monthIndex = parseInt(monthStr, 10) - 1; // 0-11
+      const year = parseInt(yearStr, 10);
+      const monthIndex = parseInt(monthStr, 10) - 1;
 
       const list = [];
       for (let i = 0; i < count; i++) {
@@ -406,6 +418,128 @@
       return num < minT || num > maxT;
     }
 
+    async function onFilterChange() {
+      renderPages();
+      await fetchFromAppsScript(false);
+    }
+
+    // ดึงข้อมูลจาก Google Apps Script ตามเดือนและจำนวนเดือนย้อนหลังที่เลือก
+    async function fetchFromAppsScript(showAlert = false) {
+      const startVal = document.getElementById('startMonth').value || '2026-12';
+      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
+      const months = getMonthList(startVal, backCount);
+      const monthKeys = months.map(m => m.key).join(',');
+
+      setSyncBadge('กำลังดึงข้อมูลจาก Apps Script...');
+
+      try {
+        const url = `${GAS_URL}?action=getLogs&startMonth=${encodeURIComponent(startVal)}&months=${backCount}&keys=${encodeURIComponent(monthKeys)}&t=${Date.now()}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+
+        const localStore = loadLocal();
+        const incoming = payload.data || payload;
+
+        if (incoming && typeof incoming === 'object') {
+          Object.keys(incoming).forEach(mKey => {
+            if (mKey === '_meta' && incoming._meta) {
+              if (incoming._meta.location) document.getElementById('locationName').value = incoming._meta.location;
+              if (incoming._meta.minTemp !== undefined) document.getElementById('minTemp').value = incoming._meta.minTemp;
+              if (incoming._meta.maxTemp !== undefined) document.getElementById('maxTemp').value = incoming._meta.maxTemp;
+            } else if (incoming[mKey] && typeof incoming[mKey] === 'object') {
+              localStore[mKey] = { ...(localStore[mKey] || {}), ...incoming[mKey] };
+            }
+          });
+          saveLocal(localStore);
+        }
+
+        renderPages();
+        setSyncBadge(`อัปเดตข้อมูลล่าสุด (${backCount} เดือน)`);
+
+        if (showAlert) {
+          Swal.fire({
+            icon: 'success',
+            title: 'ดึงข้อมูลสำเร็จ',
+            text: `โหลดข้อมูลย้อนหลัง ${backCount} เดือนจาก Google Apps Script เรียบร้อยแล้ว`,
+            confirmButtonColor: '#0d9488'
+          });
+        }
+      } catch (err) {
+        setSyncBadge('ใช้ข้อมูลสำรองในเครื่อง (ตรวจสอบ Apps Script)', true);
+        if (showAlert) {
+          Swal.fire({
+            icon: 'warning',
+            title: 'ดึงข้อมูลจาก Apps Script ไม่สำเร็จ',
+            text: 'ระบบแสดงข้อมูลล่าสุดในเครื่องแทน กรุณาตรวจสอบสิทธิ์การ Deploy (Anyone) ของ Web App',
+            confirmButtonColor: '#0d9488'
+          });
+        }
+      }
+    }
+
+    // บันทึกข้อมูลทั้งชุดลง Google Apps Script
+    async function saveAllToAppsScript() {
+      const startVal = document.getElementById('startMonth').value || '2026-12';
+      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
+      const locationName = document.getElementById('locationName').value || '';
+      const minTemp = parseFloat(document.getElementById('minTemp').value);
+      const maxTemp = parseFloat(document.getElementById('maxTemp').value);
+
+      const months = getMonthList(startVal, backCount);
+      const store = loadLocal();
+
+      const selectedData = {};
+      months.forEach(mObj => {
+        selectedData[mObj.key] = store[mObj.key] || {};
+      });
+
+      const bodyPayload = {
+        action: 'saveLogs',
+        startMonth: startVal,
+        backMonths: backCount,
+        meta: {
+          location: locationName,
+          minTemp,
+          maxTemp,
+          updatedAt: new Date().toISOString()
+        },
+        records: selectedData
+      };
+
+      Swal.fire({
+        title: 'กำลังบันทึกข้อมูล...',
+        text: 'กำลังส่งข้อมูลไปยัง Google Apps Script',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyPayload)
+        });
+
+        setSyncBadge('บันทึกข้อมูลเรียบร้อยแล้ว');
+        Swal.fire({
+          icon: 'success',
+          title: 'บันทึกข้อมูลเรียบร้อย',
+          text: `บันทึกข้อมูลย้อนหลัง ${backCount} เดือนเข้าสู่ระบบเรียบร้อยแล้ว`,
+          confirmButtonColor: '#0d9488'
+        });
+      } catch (err) {
+        setSyncBadge('บันทึกไม่สำเร็จ', true);
+        Swal.fire({
+          icon: 'error',
+          title: 'เกิดข้อผิดพลาดในการบันทึก',
+          text: err.message || 'กรุณาลองใหม่อีกครั้ง',
+          confirmButtonColor: '#0d9488'
+        });
+      }
+    }
+
     function renderPages() {
       const startVal = document.getElementById('startMonth').value || '2026-12';
       const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
@@ -414,7 +548,7 @@
       const maxTemp = parseFloat(document.getElementById('maxTemp').value);
 
       const months = getMonthList(startVal, backCount);
-      const store = loadStorage();
+      const store = loadLocal();
       const wrapper = document.getElementById('report-wrapper');
       wrapper.innerHTML = '';
 
@@ -424,7 +558,6 @@
         pageEl.className = 'a4-landscape-page';
         pageEl.dataset.monthKey = mObj.key;
 
-        // สร้างหัวตารางวันที่ 1..31
         let dayHeaderHtml = `<th style="width:86px;" rowspan="2">รายการบันทึก</th>`;
         let dowRowHtml = '';
 
@@ -540,10 +673,10 @@
       const minTemp = parseFloat(document.getElementById('minTemp').value);
       const maxTemp = parseFloat(document.getElementById('maxTemp').value);
 
-      const store = loadStorage();
+      const store = loadLocal();
       if (!store[monthKey]) store[monthKey] = {};
       store[monthKey][cellKey] = inputEl.value.trim();
-      saveStorage(store);
+      saveLocal(store);
 
       if (isTemp) {
         const bad = checkTempRange(inputEl.value.trim(), minTemp, maxTemp);
@@ -554,62 +687,33 @@
 
     function handleNoteChange(inputEl) {
       const monthKey = inputEl.dataset.month;
-      const store = loadStorage();
+      const store = loadLocal();
       if (!store[monthKey]) store[monthKey] = {};
       store[monthKey]['_note'] = inputEl.value;
-      saveStorage(store);
+      saveLocal(store);
     }
 
     function fillDemoData() {
       const startVal = document.getElementById('startMonth').value || '2026-12';
       const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
       const months = getMonthList(startVal, backCount);
-      const store = loadStorage();
+      const store = loadLocal();
 
       months.forEach((mObj, idx) => {
         if (!store[mObj.key]) store[mObj.key] = {};
         for (let day = 1; day <= mObj.daysInMonth; day++) {
-          const baseAm = (4.2 + ((day + idx) % 15) * 0.1).toFixed(1);
-          const basePm = (4.8 + ((day * 2 + idx) % 18) * 0.1).toFixed(1);
-          const baseMin = (3.5 + ((day + idx) % 10) * 0.1).toFixed(1);
-          const baseMax = (5.8 + ((day + idx) % 14) * 0.1).toFixed(1);
-
-          store[mObj.key][`${day}_am`] = baseAm;
-          store[mObj.key][`${day}_pm`] = basePm;
-          store[mObj.key][`${day}_min`] = baseMin;
-          store[mObj.key][`${day}_max`] = baseMax;
+          store[mObj.key][`${day}_am`] = (4.2 + ((day + idx) % 15) * 0.1).toFixed(1);
+          store[mObj.key][`${day}_pm`] = (4.8 + ((day * 2 + idx) % 18) * 0.1).toFixed(1);
+          store[mObj.key][`${day}_min`] = (3.5 + ((day + idx) % 10) * 0.1).toFixed(1);
+          store[mObj.key][`${day}_max`] = (5.8 + ((day + idx) % 14) * 0.1).toFixed(1);
           store[mObj.key][`${day}_staff`] = (day % 2 === 0) ? 'อ้อม' : 'สุกัญญา';
         }
       });
 
-      saveStorage(store);
+      saveLocal(store);
       renderPages();
-      Swal.fire({
-        icon: 'success',
-        title: 'เติมข้อมูลตัวอย่างเรียบร้อย',
-        text: `สร้างข้อมูลครบทั้ง ${months.length} เดือน (${months.length} แผ่น A4 แนวนอน)`,
-        confirmButtonColor: '#0d9488'
-      });
     }
 
-    function clearAllData() {
-      Swal.fire({
-        title: 'ยืนยันการล้างข้อมูล?',
-        text: 'ข้อมูลอุณหภูมิที่บันทึกไว้ทั้งหมดจะถูกล้าง',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'ล้างข้อมูล',
-        cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#dc2626'
-      }).then(res => {
-        if (res.isConfirmed) {
-          localStorage.removeItem(STORAGE_KEY);
-          renderPages();
-        }
-      });
-    }
-
-    // สร้างไฟล์ PDF ขนาด A4 แนวนอน (ครบทุกหน้าตามจำนวนเดือนที่เลือก) เพื่อดาวน์โหลดและส่งเข้า LINE
     async function exportLandscapePDF() {
       const startVal = document.getElementById('startMonth').value || '2026-12';
       const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
@@ -622,7 +726,6 @@
         didOpen: () => Swal.showLoading()
       });
 
-      // สร้าง container ชั่วคราวเพื่อให้แต่ละแผ่นเป็น A4 แนวนอนพอดีหน้า
       const tempContainer = document.createElement('div');
       tempContainer.style.position = 'fixed';
       tempContainer.style.left = '-9999px';
@@ -632,7 +735,6 @@
       const pages = document.querySelectorAll('#report-wrapper .a4-landscape-page');
       pages.forEach((p, index) => {
         const clone = p.cloneNode(true);
-        // ซิงก์ค่า input ใน clone ให้ตรงกับหน้าจริง
         const origInputs = p.querySelectorAll('input');
         const cloneInputs = clone.querySelectorAll('input');
         origInputs.forEach((inp, i) => {
@@ -659,16 +761,8 @@
         margin: 0,
         filename: fileName,
         image: { type: 'jpeg', quality: 0.96 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          letterRendering: true
-        },
-        jsPDF: {
-          unit: 'mm',
-          format: 'a4',
-          orientation: 'landscape'
-        },
+        html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
         pagebreak: { mode: ['css', 'legacy'] }
       };
 
@@ -677,7 +771,7 @@
         Swal.fire({
           icon: 'success',
           title: 'สร้างไฟล์ PDF สำเร็จ',
-          text: `ดาวน์โหลดไฟล์ "${fileName}" (${backCount} แผ่น A4 แนวนอน) แล้ว สามารถแนบไฟล์ส่งเข้า LINE ได้ทันที`,
+          text: `ดาวน์โหลดไฟล์ "${fileName}" (${backCount} แผ่น A4 แนวนอน) แล้ว สามารถส่งเข้า LINE ได้ทันที`,
           confirmButtonColor: '#0d9488'
         });
       } catch (err) {
@@ -689,6 +783,16 @@
       } finally {
         document.body.removeChild(tempContainer);
       }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/"/g, '&quot;');
     }
   </script>
 </body>
