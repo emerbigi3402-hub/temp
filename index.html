@@ -1,799 +1,791 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบบันทึกและรายงานอุณหภูมิ (A4 แนวนอน + Apps Script)</title>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>บันทึกอุณหภูมิหน่วยไตเทียม</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     :root {
-      --mint-50: #f0fdf9;
-      --mint-100: #ccfbf1;
-      --mint-200: #99f6e4;
-      --mint-500: #14b8a6;
-      --mint-600: #0d9488;
-      --mint-700: #0f766e;
-      --slate-800: #1e293b;
+      --blue-50: #f0fbf8; --blue-100: #d4f3eb; --blue-200: #a7e4d4; --blue-300: #71cfb9;
+      --blue-400: #42b69f; --blue-500: #259a85; --blue-600: #1b7a6b; --blue-700: #176358;
+      --blue-800: #145048; --blue-900: #11423c;
+      --gemini-gradient: linear-gradient(90deg, #1fa2ff 0%, #12d8fa 50%, #a6ffcb 100%);
     }
-
-    * {
-      font-family: 'Sarabun', sans-serif;
-      box-sizing: border-box;
+    body { font-family: 'Prompt', sans-serif; background-color: #f7fdfc; }
+    .blue-gradient { background: linear-gradient(135deg, var(--blue-400), var(--blue-600)); }
+    .alert-animation { animation: fadeInOut 2.5s ease-in-out; }
+    @keyframes fadeInOut {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+      10% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+      20% { transform: translate(-50%, -50%) scale(1); }
+      80% { opacity: 1; }
+      100% { opacity: 0; }
     }
-
-    body {
-      background: linear-gradient(135deg, var(--mint-50) 0%, #e6fffa 50%, #f8fafc 100%);
-      color: var(--slate-800);
-      font-size: 16px;
-      min-height: 100vh;
-      margin: 0;
-      padding-bottom: 40px;
-    }
-
-    .control-panel {
-      max-width: 1280px;
-      margin: 20px auto;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--mint-200);
-      border-radius: 20px;
-      box-shadow: 0 10px 30px rgba(13, 148, 136, 0.08);
-      padding: 20px 24px;
-    }
-
-    .app-header-badge {
-      background: linear-gradient(135deg, var(--mint-600), var(--mint-500));
-      color: #fff;
-      border-radius: 14px;
-      padding: 10px 16px;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-    }
-
-    .form-label {
-      font-weight: 600;
-      color: var(--mint-700);
-      font-size: 0.95rem;
-      margin-bottom: 6px;
-    }
-
-    .form-control, .form-select {
+    .card { border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); background-color: white; overflow: hidden; }
+    .btn-blue { background-color: var(--blue-500); color: white; transition: all 0.3s ease; }
+    .btn-blue:hover:not(:disabled) { background-color: var(--blue-600); transform: translateY(-2px); }
+    .btn-blue:disabled { background-color: var(--blue-300); cursor: not-allowed; transform: none; }
+    .btn-outline-blue { border: 1px solid var(--blue-500); color: var(--blue-700); background-color: white; transition: all 0.3s ease; }
+    .btn-outline-blue:hover { background-color: var(--blue-50); }
+    .table-header { background-color: var(--blue-100); color: var(--blue-800); }
+    .temp-normal { color: var(--blue-600); background-color: var(--blue-50); }
+    .temp-low { color: #047857; background-color: #ecfdf5; }
+    .temp-high { color: #dc2626; background-color: #fef2f2; }
+    .form-input:focus { border-color: var(--blue-400); box-shadow: 0 0 0 3px rgba(37,154,133,0.2); }
+    .stats-card { background-color: var(--blue-50); border-left: 4px solid var(--blue-500); }
+    .ai-box {
+      border: 2px solid transparent;
+      background: linear-gradient(white, white) padding-box, var(--gemini-gradient) border-box;
       border-radius: 12px;
-      border: 1px solid #b2f5ea;
-      padding: 8px 12px;
-      font-size: 0.98rem;
     }
-
-    .form-control:focus, .form-select:focus {
-      border-color: var(--mint-500);
-      box-shadow: 0 0 0 0.2rem rgba(20, 184, 166, 0.2);
-    }
-
-    .btn-mint {
-      background: linear-gradient(135deg, var(--mint-600), var(--mint-500));
-      color: #fff;
-      border: none;
-      border-radius: 12px;
-      padding: 9px 16px;
-      font-weight: 600;
-    }
-
-    .btn-mint:hover {
-      background: linear-gradient(135deg, var(--mint-700), var(--mint-600));
-      color: #fff;
-    }
-
-    .btn-pdf {
-      background: #0f766e;
-      color: #fff;
-      border: none;
-      border-radius: 12px;
-      padding: 9px 20px;
-      font-weight: 700;
-    }
-
-    .btn-pdf:hover {
-      background: #115e59;
-      color: #fff;
-    }
-
-    .btn-outline-mint {
-      border: 1.5px solid var(--mint-600);
-      color: var(--mint-700);
-      background: #fff;
-      border-radius: 12px;
-      padding: 9px 14px;
-      font-weight: 600;
-    }
-
-    .btn-outline-mint:hover {
-      background: var(--mint-50);
-      color: var(--mint-700);
-    }
-
-    #report-wrapper {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 24px;
-      padding: 10px 16px;
-    }
-
-    .a4-landscape-page {
-      width: 297mm;
-      min-height: 209mm;
-      background: #ffffff;
-      padding: 10mm 12mm;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
-      border-radius: 6px;
-      position: relative;
-      page-break-after: always;
-      break-after: page;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    .a4-landscape-page:last-child {
-      page-break-after: auto;
-      break-after: auto;
-    }
-
-    .doc-title {
-      text-align: center;
-      font-size: 18pt;
-      font-weight: 700;
-      color: #0f172a;
-      margin-bottom: 4px;
-    }
-
-    .doc-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11.5pt;
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1.5px solid #0f766e;
-    }
-
-    .temp-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      font-size: 9pt;
-    }
-
-    .temp-table th,
-    .temp-table td {
-      border: 1px solid #334155;
-      text-align: center;
-      padding: 2px 1px;
-      vertical-align: middle;
-      height: 20px;
-    }
-
-    .temp-table thead th {
-      background-color: #e6fffa;
-      color: #0f172a;
-      font-weight: 700;
-    }
-
-    .temp-table td.label-col {
-      width: 78px;
-      text-align: left;
-      padding-left: 5px;
-      font-weight: 600;
-      background-color: #f8fafc;
-    }
-
-    .temp-table td.editable-cell {
-      padding: 0;
-    }
-
-    .temp-table td.editable-cell:hover {
-      background-color: #ccfbf1;
-    }
-
-    .cell-input {
-      width: 100%;
-      height: 100%;
-      border: none;
-      background: transparent;
-      text-align: center;
-      font-size: 8.5pt;
-      font-family: 'Sarabun', sans-serif;
-      padding: 0;
-      outline: none;
-    }
-
-    .cell-input:focus {
-      background: #fef9c3;
-      font-weight: 700;
-    }
-
-    .weekend-col {
-      background-color: #fff1f2 !important;
-      color: #be123c;
-    }
-
-    .out-of-range {
-      background-color: #fee2e2 !important;
-      color: #b91c1c !important;
-      font-weight: 700;
-    }
-
-    .doc-footer {
-      margin-top: 8px;
-      padding-top: 6px;
-      border-top: 1px dashed #94a3b8;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      font-size: 10.5pt;
-    }
-
-    .sign-box {
-      text-align: center;
-      min-width: 210px;
-    }
-
-    .sync-badge {
-      font-size: 0.85rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #ccfbf1;
-      color: #0f766e;
-      font-weight: 600;
-    }
-
-    @media print {
-      @page {
-        size: A4 landscape;
-        margin: 0;
-      }
-      body {
-        background: #fff;
-        padding: 0;
-      }
-      .no-print {
-        display: none !important;
-      }
-      #report-wrapper {
-        padding: 0;
-        gap: 0;
-      }
-      .a4-landscape-page {
-        box-shadow: none;
-        border-radius: 0;
-        width: 297mm;
-        height: 210mm;
-        margin: 0;
-        padding: 8mm 10mm;
-      }
-    }
+    /* หน้า PDF (ซ่อนนอกจอ) */
+    #pdfStage { position: fixed; left: -10000px; top: 0; }
+    .pdf-page { width: 1123px; height: 794px; padding: 28px 36px; box-sizing: border-box; background: #fff; font-family: 'Prompt', sans-serif; color: #11423c; position: relative; }
+    .pdf-page table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .pdf-page th { background: #d4f3eb; font-size: 12px; font-weight: 500; padding: 0 4px; height: 26px; border: 1px solid #a7e4d4; }
+    .pdf-page td { font-size: 12px; padding: 0 4px; height: 24px; border: 1px solid #d4f3eb; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .pdf-page td.c { text-align: center; }
+    .pdf-bad { color: #dc2626; font-weight: 600; background: #fef2f2; }
+    .pdf-low { color: #047857; font-weight: 600; background: #ecfdf5; }
   </style>
 </head>
 <body>
+  <div class="container mx-auto px-3 py-6 max-w-3xl">
+    <header class="text-center mb-6">
+      <h1 class="text-2xl md:text-3xl font-bold" style="color: var(--blue-700);">
+        <i class="fas fa-temperature-low mr-2"></i>บันทึกอุณหภูมิตู้เย็นยาหน่วยไตเทียม
+      </h1>
+    </header>
 
-  <div class="control-panel no-print">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <div class="app-header-badge">
-          <i class="bi bi-thermometer-half fs-5"></i>
-          <span>บันทึกอุณหภูมิประจำเดือน (A4 แนวนอน)</span>
+    <div class="card mb-6 p-4">
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--blue-700);"><i class="fas fa-edit mr-2"></i>บันทึกอุณหภูมิใหม่</h2>
+      <form id="temperatureForm" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-sm text-gray-600 mb-1">วันที่</label><input type="date" id="date" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+          <div><label class="block text-sm text-gray-600 mb-1">เวลา</label><input type="time" id="time" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
         </div>
-        <span id="syncStatus" class="sync-badge">
-          <i class="bi bi-cloud-check me-1"></i> พร้อมเชื่อมต่อ Apps Script
-        </span>
-      </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-sm text-gray-600 mb-1">อุณหภูมิ (°C)</label><input type="number" id="temperature" step="0.1" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+          <div><label class="block text-sm text-gray-600 mb-1">ผู้ตรวจสอบ</label><input type="text" id="inspector" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+        </div>
+        <div><label class="block text-sm text-gray-600 mb-1">หมายเหตุ</label><input type="text" id="notes" class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+        <div class="flex justify-end"><button type="submit" id="submitBtn" class="btn-blue px-4 py-2 rounded-lg text-sm font-medium flex items-center"><i class="fas fa-save mr-2"></i>บันทึกข้อมูล</button></div>
+      </form>
+    </div>
 
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-outline-mint" onclick="fetchFromAppsScript(true)">
-          <i class="bi bi-cloud-download me-1"></i> ดึงข้อมูลใหม่
-        </button>
-        <button type="button" class="btn btn-mint" onclick="saveAllToAppsScript()">
-          <i class="bi bi-cloud-upload me-1"></i> บันทึกข้อมูล
-        </button>
-        <button type="button" class="btn btn-outline-mint" onclick="fillDemoData()">
-          <i class="bi bi-magic me-1"></i> เติมตัวอย่าง
-        </button>
-        <button type="button" id="btnExportPdf" class="btn btn-pdf" onclick="exportLandscapePDF()">
-          <i class="bi bi-file-earmark-pdf-fill me-1"></i> PDF
-        </button>
+    <div class="card mb-6 p-4">
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--blue-700);"><i class="fas fa-calendar-alt mr-2"></i>เลือกเดือนและปีที่ต้องการดูข้อมูล</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-sm text-gray-600 mb-1">เดือน</label>
+          <select id="monthSelect" class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none">
+            <option value="1">มกราคม</option><option value="2">กุมภาพันธ์</option><option value="3">มีนาคม</option>
+            <option value="4">เมษายน</option><option value="5">พฤษภาคม</option><option value="6">มิถุนายน</option>
+            <option value="7">กรกฎาคม</option><option value="8">สิงหาคม</option><option value="9">กันยายน</option>
+            <option value="10">ตุลาคม</option><option value="11">พฤศจิกายน</option><option value="12">ธันวาคม</option>
+          </select>
+        </div>
+        <div><label class="block text-sm text-gray-600 mb-1">ปี</label><select id="yearSelect" class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></select></div>
+      </div>
+      <div class="flex justify-end mt-3"><button id="fetchDataBtn" class="btn-blue px-4 py-2 rounded-lg text-sm font-medium flex items-center"><i class="fas fa-search mr-2"></i>ดูข้อมูล</button></div>
+    </div>
+
+    <!-- PDF -->
+    <div class="card mb-6 p-4">
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--blue-700);"><i class="fas fa-file-pdf mr-2"></i>PDF</h2>
+      <div class="flex items-end gap-3">
+        <div class="flex-1">
+          <label class="block text-sm text-gray-600 mb-1">ย้อนหลัง (นับจากเดือน/ปีที่เลือก)</label>
+          <select id="monthsBack" class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none">
+            <option value="1">1 เดือน</option>
+            <option value="2">2 เดือน</option>
+            <option value="3">3 เดือน</option>
+            <option value="4">4 เดือน</option>
+            <option value="5">5 เดือน</option>
+            <option value="6">6 เดือน</option>
+            <option value="9">9 เดือน</option>
+            <option value="12">12 เดือน</option>
+          </select>
+        </div>
+        <button id="pdfBtn" class="btn-blue px-5 py-2 rounded-lg text-sm font-medium flex items-center"><i class="fas fa-file-pdf mr-2"></i>PDF</button>
       </div>
     </div>
 
-    <div class="row g-3">
-      <div class="col-md-3">
-        <label class="form-label">เลือกเดือน-ปีเริ่มต้น</label>
-        <input type="month" id="startMonth" class="form-control" onchange="onFilterChange()" />
+    <div class="card mb-6 p-4">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-semibold text-transparent bg-clip-text bg-gradient-to-r from-teal-600 to-green-500">
+          <i class="fas fa-magic mr-2 text-teal-500"></i>Gemini AI ผู้ช่วยวิเคราะห์
+        </h2>
+        <div class="flex space-x-2">
+          <button id="voiceToggleBtn" class="bg-teal-100 text-teal-700 px-3 py-2 rounded-lg text-sm transition hover:shadow" title="เปิด/ปิดเสียงพูด"><i class="fas fa-volume-up" id="voiceIcon"></i></button>
+          <button id="aiAnalyzeBtn" class="bg-gradient-to-r from-teal-500 to-green-400 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center transition hover:shadow-lg"><i class="fas fa-robot mr-2"></i>วิเคราะห์เดือนนี้</button>
+        </div>
       </div>
+      <div id="aiResultArea" class="hidden ai-box p-4 text-gray-700 text-sm leading-relaxed whitespace-pre-line" style="background-color: var(--blue-50);"></div>
+    </div>
 
-      <div class="col-md-2">
-        <label class="form-label">ย้อนหลังกี่เดือน</label>
-        <select id="backMonths" class="form-select" onchange="onFilterChange()">
-          <option value="1">1 เดือน (1 แผ่น)</option>
-          <option value="2">2 เดือน (2 แผ่น)</option>
-          <option value="3">3 เดือน (3 แผ่น)</option>
-          <option value="6" selected>6 เดือน (6 แผ่น)</option>
-          <option value="9">9 เดือน (9 แผ่น)</option>
-          <option value="12">12 เดือน (12 แผ่น)</option>
-        </select>
+    <div class="card mb-6 p-4">
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--blue-700);"><i class="fas fa-chart-bar mr-2"></i>สรุปข้อมูลอุณหภูมิ</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="stats-card p-3 rounded-lg"><div class="text-sm text-gray-600">อุณหภูมิเฉลี่ย</div><div class="text-2xl font-semibold mt-1" id="avgTemp">-</div></div>
+        <div class="stats-card p-3 rounded-lg"><div class="text-sm text-gray-600">อุณหภูมิสูงสุด</div><div class="text-2xl font-semibold mt-1 text-red-600" id="maxTemp">-</div></div>
+        <div class="stats-card p-3 rounded-lg"><div class="text-sm text-gray-600">อุณหภูมิต่ำสุด</div><div class="text-2xl font-semibold mt-1 text-green-600" id="minTemp">-</div></div>
       </div>
+    </div>
 
-      <div class="col-md-3">
-        <label class="form-label">จุดตรวจวัด / ตู้เย็น / ห้อง</label>
-        <input type="text" id="locationName" class="form-control" value="หน่วยไตเทียม / ตู้เย็นยาและวัคซีน (2–8 °C)" oninput="syncMeta()" />
+    <div class="card mb-6 p-4">
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--blue-700);"><i class="fas fa-chart-line mr-2"></i>กราฟอุณหภูมิ</h2>
+      <div class="h-64"><canvas id="temperatureChart"></canvas></div>
+      <div class="flex justify-center mt-3 text-sm flex-wrap">
+        <div class="flex items-center mr-4 mb-2"><span class="inline-block w-3 h-3 rounded-full mr-1" style="background-color: var(--blue-500);"></span><span>อุณหภูมิ (°C)</span></div>
+        <div class="flex items-center mr-4 mb-2"><span class="inline-block w-6 h-3 rounded-full mr-1 temp-normal"></span><span>ปกติ (2-8°C)</span></div>
+        <div class="flex items-center mr-4 mb-2"><span class="inline-block w-6 h-3 rounded-full mr-1 temp-low"></span><span>ต่ำกว่าปกติ (&lt;2°C)</span></div>
+        <div class="flex items-center mb-2"><span class="inline-block w-6 h-3 rounded-full mr-1 temp-high"></span><span>สูงกว่าปกติ (&gt;8°C)</span></div>
       </div>
+    </div>
 
-      <div class="col-md-2">
-        <label class="form-label">เกณฑ์ต่ำสุด (°C)</label>
-        <input type="number" step="0.1" id="minTemp" class="form-control" value="2.0" onchange="renderPages()" />
-      </div>
-
-      <div class="col-md-2">
-        <label class="form-label">เกณฑ์สูงสุด (°C)</label>
-        <input type="number" step="0.1" id="maxTemp" class="form-control" value="8.0" onchange="renderPages()" />
+    <div class="card">
+      <div class="p-4 border-b"><h2 class="text-lg font-semibold" style="color: var(--blue-700);"><i class="fas fa-list mr-2"></i>ข้อมูลการบันทึกอุณหภูมิ</h2></div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full">
+          <thead>
+            <tr class="table-header">
+              <th class="py-2 px-3 text-left text-sm">วันที่</th><th class="py-2 px-3 text-left text-sm">อุณหภูมิ</th><th class="py-2 px-3 text-left text-sm">ผู้ตรวจสอบ</th><th class="py-2 px-3 text-center text-sm">รายละเอียด</th>
+            </tr>
+          </thead>
+          <tbody id="temperatureData"><tr><td colspan="4" class="py-4 text-center text-gray-500">กำลังโหลดข้อมูล...</td></tr></tbody>
+        </table>
       </div>
     </div>
   </div>
 
-  <div id="report-wrapper"></div>
+  <!-- Modals -->
+  <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-5 max-w-md w-full mx-4">
+      <h3 class="text-lg font-semibold mb-3" style="color: var(--blue-700);">ยืนยันการบันทึกข้อมูล</h3>
+      <div class="mb-4 bg-gray-50 p-3 rounded-lg">
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <div class="font-medium">วันที่:</div><div id="confirm-date"></div>
+          <div class="font-medium">เวลา:</div><div id="confirm-time"></div>
+          <div class="font-medium">อุณหภูมิ:</div><div id="confirm-temperature"></div>
+          <div class="font-medium">ผู้ตรวจสอบ:</div><div id="confirm-inspector"></div>
+          <div class="font-medium">หมายเหตุ:</div><div id="confirm-notes"></div>
+          <div class="font-medium">สถานะ:</div><div id="confirm-status"></div>
+        </div>
+      </div>
+      <div class="flex justify-end space-x-2">
+        <button id="cancelConfirm" class="btn-outline-blue px-4 py-2 rounded-lg text-sm font-medium">ยกเลิก</button>
+        <button id="submitConfirm" class="btn-blue px-4 py-2 rounded-lg text-sm font-medium flex items-center"><span>ยืนยัน</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-5 max-w-md w-full mx-4">
+      <h3 class="text-lg font-semibold mb-3" style="color: var(--blue-700);">รายละเอียดการบันทึก</h3>
+      <div class="mb-4 bg-gray-50 p-3 rounded-lg">
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <div class="font-medium">วันที่:</div><div id="detail-date"></div>
+          <div class="font-medium">เวลา:</div><div id="detail-time"></div>
+          <div class="font-medium">อุณหภูมิ:</div><div id="detail-temperature"></div>
+          <div class="font-medium">ผู้ตรวจสอบ:</div><div id="detail-inspector"></div>
+          <div class="font-medium">หมายเหตุ:</div><div id="detail-notes"></div>
+          <div class="font-medium">สถานะ:</div><div id="detail-status"></div>
+        </div>
+      </div>
+      <div class="flex justify-end space-x-2">
+        <button id="editBtn" class="bg-teal-100 text-teal-700 px-4 py-2 rounded-lg text-sm font-medium flex items-center"><i class="fas fa-edit mr-1"></i> แก้ไข</button>
+        <button id="deleteBtn" class="bg-red-100 text-red-700 px-4 py-2 rounded-lg text-sm font-medium flex items-center"><i class="fas fa-trash-alt mr-1"></i> ลบ</button>
+        <button id="closeDetails" class="btn-blue px-4 py-2 rounded-lg text-sm font-medium">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="passwordModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-5 max-w-md w-full mx-4">
+      <h3 class="text-lg font-semibold mb-3" id="passwordModalTitle" style="color: var(--blue-700);">ยืนยันรหัสผ่าน</h3>
+      <div class="mb-4">
+        <label class="block text-sm text-gray-600 mb-1">รหัสยืนยัน</label>
+        <input type="password" id="actionPassword" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none" placeholder="กรอกรหัส 1234 เพื่อยืนยัน">
+      </div>
+      <div class="flex justify-end space-x-2">
+        <button id="cancelPassword" class="btn-outline-blue px-4 py-2 rounded-lg text-sm font-medium">ยกเลิก</button>
+        <button id="confirmPassword" class="btn-blue px-4 py-2 rounded-lg text-sm font-medium">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="editModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-5 max-w-md w-full mx-4">
+      <h3 class="text-lg font-semibold mb-3" style="color: var(--blue-700);">แก้ไขข้อมูล</h3>
+      <form id="editForm" class="space-y-3">
+        <input type="hidden" id="edit-id">
+        <div><label class="block text-sm text-gray-600 mb-1">วันที่</label><input type="date" id="edit-date" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+        <div><label class="block text-sm text-gray-600 mb-1">เวลา</label><input type="time" id="edit-time" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+        <div><label class="block text-sm text-gray-600 mb-1">อุณหภูมิ (°C)</label><input type="number" id="edit-temperature" step="0.1" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+        <div><label class="block text-sm text-gray-600 mb-1">ผู้ตรวจสอบ</label><input type="text" id="edit-inspector" required class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+        <div><label class="block text-sm text-gray-600 mb-1">หมายเหตุ</label><input type="text" id="edit-notes" class="w-full px-3 py-2 border rounded-lg text-sm form-input focus:outline-none"></div>
+        <div class="flex justify-end space-x-2">
+          <button type="button" id="cancelEdit" class="btn-outline-blue px-4 py-2 rounded-lg text-sm font-medium">ยกเลิก</button>
+          <button type="submit" id="submitEdit" class="btn-blue px-4 py-2 rounded-lg text-sm font-medium">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PDF พร้อมส่ง -->
+  <div id="pdfReadyModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-5 max-w-sm w-full mx-4 text-center">
+      <div class="text-4xl mb-2" style="color: var(--blue-500);"><i class="fas fa-file-pdf"></i></div>
+      <h3 class="text-lg font-semibold mb-1" style="color: var(--blue-700);" id="pdfReadyName">PDF</h3>
+      <p class="text-sm text-gray-500 mb-4" id="pdfReadyInfo"></p>
+      <div class="flex flex-col gap-2">
+        <button id="pdfShareBtn" class="btn-blue px-4 py-2 rounded-lg text-sm font-medium"><i class="fas fa-share-nodes mr-2"></i>ส่งเข้า LINE</button>
+        <button id="pdfDownloadBtn" class="btn-outline-blue px-4 py-2 rounded-lg text-sm font-medium"><i class="fas fa-download mr-2"></i>ดาวน์โหลด</button>
+        <button id="pdfCloseBtn" class="text-sm text-gray-500 py-1">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="successAlert" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 blue-gradient text-white p-5 rounded-lg shadow-lg text-center hidden z-50 alert-animation">
+    <div class="text-5xl mb-3"><i class="fas fa-check-circle"></i></div>
+    <h3 class="text-xl font-bold mb-1">สำเร็จ!</h3>
+    <p id="alertMessage">บันทึกข้อมูลเรียบร้อยแล้ว</p>
+  </div>
+
+  <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-5 flex items-center">
+      <div class="mr-3" style="color: var(--blue-500);"><i class="fas fa-circle-notch fa-spin fa-2x"></i></div>
+      <div class="text-lg font-medium" id="loadingMessage">กำลังดำเนินการ...</div>
+    </div>
+  </div>
+
+  <div id="pdfStage"></div>
 
   <script>
-    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxFGkThxByXSP7KDQoUXMi_Iw7dHC3rb7_0eBymuKSKCx3QGVffC5iZQzqTfSmqbF665Q/exec';
-    const STORAGE_KEY = 'temp_log_a4_landscape_gas_v1';
-    const THAI_MONTHS = [
-      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
-    ];
-    const THAI_DAYS_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+    // ====== ตั้งค่า ======
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxFGkThxByXSP7KDQoUXMi_Iw7dHC3rb7_0eBymuKSKCx3QGVffC5iZQzqTfSmqbF665Q/exec';
+    const TEMP_MIN = 2;
+    const TEMP_MAX = 8;
+    const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    const ROWS_PER_COL = 18; // 2 คอลัมน์ต่อหน้า = 36 แถว
 
-    (async function initApp() {
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      document.getElementById('startMonth').value = `${yyyy}-${mm}`;
-      renderPages();
-      await fetchFromAppsScript(false);
-    })();
+    let temperatureData = [];
+    let filteredData = [];
+    let chart = null;
+    let currentRecordId = null;
+    let currentAction = null;
+    let selectedMonth = new Date().getMonth() + 1;
+    let selectedYear = new Date().getFullYear();
+    let isVoiceEnabled = true;
+    let pdfFile = null;
 
-    function loadLocal() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-      } catch {
-        return {};
-      }
-    }
-
-    function saveLocal(data) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    }
-
-    function setSyncBadge(text, isError = false) {
-      const badge = document.getElementById('syncStatus');
-      badge.innerHTML = `<i class="bi ${isError ? 'bi-exclamation-triangle' : 'bi-cloud-check'} me-1"></i> ${text}`;
-      badge.style.background = isError ? '#fee2e2' : '#ccfbf1';
-      badge.style.color = isError ? '#b91c1c' : '#0f766e';
-    }
-
-    function getMonthList(startMonthStr, count) {
-      const [yearStr, monthStr] = startMonthStr.split('-');
-      const year = parseInt(yearStr, 10);
-      const monthIndex = parseInt(monthStr, 10) - 1;
-
-      const list = [];
-      for (let i = 0; i < count; i++) {
-        const d = new Date(year, monthIndex - i, 1);
-        const y = d.getFullYear();
-        const m = d.getMonth();
-        const key = `${y}-${String(m + 1).padStart(2, '0')}`;
-        list.push({
-          key,
-          year: y,
-          month: m,
-          thaiMonth: THAI_MONTHS[m],
-          thaiYear: y + 543,
-          daysInMonth: new Date(y, m + 1, 0).getDate()
-        });
-      }
-      return list;
-    }
-
-    function checkTempRange(valStr, minT, maxT) {
-      if (valStr === '' || valStr === null || valStr === undefined) return false;
-      const num = parseFloat(valStr);
-      if (Number.isNaN(num)) return false;
-      return num < minT || num > maxT;
-    }
-
-    async function onFilterChange() {
-      renderPages();
-      await fetchFromAppsScript(false);
-    }
-
-    // ดึงข้อมูลจาก Google Apps Script ตามเดือนและจำนวนเดือนย้อนหลังที่เลือก
-    async function fetchFromAppsScript(showAlert = false) {
-      const startVal = document.getElementById('startMonth').value || '2026-12';
-      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
-      const months = getMonthList(startVal, backCount);
-      const monthKeys = months.map(m => m.key).join(',');
-
-      setSyncBadge('กำลังดึงข้อมูลจาก Apps Script...');
-
-      try {
-        const url = `${GAS_URL}?action=getLogs&startMonth=${encodeURIComponent(startVal)}&months=${backCount}&keys=${encodeURIComponent(monthKeys)}&t=${Date.now()}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const payload = await res.json();
-
-        const localStore = loadLocal();
-        const incoming = payload.data || payload;
-
-        if (incoming && typeof incoming === 'object') {
-          Object.keys(incoming).forEach(mKey => {
-            if (mKey === '_meta' && incoming._meta) {
-              if (incoming._meta.location) document.getElementById('locationName').value = incoming._meta.location;
-              if (incoming._meta.minTemp !== undefined) document.getElementById('minTemp').value = incoming._meta.minTemp;
-              if (incoming._meta.maxTemp !== undefined) document.getElementById('maxTemp').value = incoming._meta.maxTemp;
-            } else if (incoming[mKey] && typeof incoming[mKey] === 'object') {
-              localStore[mKey] = { ...(localStore[mKey] || {}), ...incoming[mKey] };
-            }
-          });
-          saveLocal(localStore);
-        }
-
-        renderPages();
-        setSyncBadge(`อัปเดตข้อมูลล่าสุด (${backCount} เดือน)`);
-
-        if (showAlert) {
-          Swal.fire({
-            icon: 'success',
-            title: 'ดึงข้อมูลสำเร็จ',
-            text: `โหลดข้อมูลย้อนหลัง ${backCount} เดือนจาก Google Apps Script เรียบร้อยแล้ว`,
-            confirmButtonColor: '#0d9488'
-          });
-        }
-      } catch (err) {
-        setSyncBadge('ใช้ข้อมูลสำรองในเครื่อง (ตรวจสอบ Apps Script)', true);
-        if (showAlert) {
-          Swal.fire({
-            icon: 'warning',
-            title: 'ดึงข้อมูลจาก Apps Script ไม่สำเร็จ',
-            text: 'ระบบแสดงข้อมูลล่าสุดในเครื่องแทน กรุณาตรวจสอบสิทธิ์การ Deploy (Anyone) ของ Web App',
-            confirmButtonColor: '#0d9488'
-          });
-        }
-      }
-    }
-
-    // บันทึกข้อมูลทั้งชุดลง Google Apps Script
-    async function saveAllToAppsScript() {
-      const startVal = document.getElementById('startMonth').value || '2026-12';
-      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
-      const locationName = document.getElementById('locationName').value || '';
-      const minTemp = parseFloat(document.getElementById('minTemp').value);
-      const maxTemp = parseFloat(document.getElementById('maxTemp').value);
-
-      const months = getMonthList(startVal, backCount);
-      const store = loadLocal();
-
-      const selectedData = {};
-      months.forEach(mObj => {
-        selectedData[mObj.key] = store[mObj.key] || {};
+    // ส่งแบบ text/plain เพื่อเลี่ยง CORS preflight ของ Apps Script
+    async function api(action, extra) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        body: JSON.stringify(Object.assign({ action }, extra || {}))
       });
+      return await res.json();
+    }
 
-      const bodyPayload = {
-        action: 'saveLogs',
-        startMonth: startVal,
-        backMonths: backCount,
-        meta: {
-          location: locationName,
-          minTemp,
-          maxTemp,
-          updatedAt: new Date().toISOString()
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function showLoading(m) { document.getElementById('loadingMessage').textContent = m || 'กำลังดำเนินการ...'; document.getElementById('loadingOverlay').classList.remove('hidden'); }
+    function hideLoading() { document.getElementById('loadingOverlay').classList.add('hidden'); }
+
+    function formatDateForDisplay(s) {
+      if (!s) return '';
+      if (s.includes('T')) { const d = new Date(s); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; }
+      if (s.includes('-')) { const [y,m,d] = s.split('-'); return `${d}/${m}/${y}`; }
+      return s;
+    }
+    function convertToISODate(s) {
+      if (!s) return '';
+      if (s.includes('T')) return s.split('T')[0];
+      if (s.includes('/')) { const p = s.split('/'); return `${parseInt(p[2])}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`; }
+      if (s.includes('-')) return s.split(' ')[0];
+      return s;
+    }
+    function formatTimeForDisplay(t) {
+      if (!t) return '';
+      if (t.includes(':')) { const p = t.split(':'); return `${parseInt(p[0])}:${p[1]}`; }
+      return t;
+    }
+    function extractDayFromDate(s) {
+      if (!s) return '';
+      if (s.includes('T')) return String(new Date(s).getDate()).padStart(2,'0');
+      if (s.includes('-')) return s.split('-')[2];
+      if (s.includes('/')) return s.split('/')[0];
+      return s;
+    }
+    function parseYMD(s) {
+      const iso = convertToISODate(s).split('-');
+      return { y: parseInt(iso[0]), m: parseInt(iso[1]), d: parseInt(iso[2]) };
+    }
+    function checkTemperatureStatus(temp) {
+      const t = parseFloat(temp);
+      if (t < TEMP_MIN) return { status: 'ต่ำกว่าปกติ', class: 'temp-low' };
+      if (t > TEMP_MAX) return { status: 'สูงกว่าปกติ', class: 'temp-high' };
+      return { status: 'ปกติ', class: 'temp-normal' };
+    }
+    function showAlert(message) {
+      const a = document.getElementById('successAlert');
+      document.getElementById('alertMessage').textContent = message;
+      a.classList.remove('hidden');
+      setTimeout(() => a.classList.add('hidden'), 2500);
+    }
+
+    function filterDataByMonthYear(data, month, year) {
+      if (!data || !Array.isArray(data)) return [];
+      return data.filter(item => {
+        if (!item.date) return false;
+        try { const p = parseYMD(item.date); return p.m === parseInt(month) && p.y === parseInt(year); }
+        catch (e) { return false; }
+      });
+    }
+    function calculateStats(data) {
+      if (!data || data.length === 0) return { avg: '-', max: '-', min: '-' };
+      const temps = data.map(i => parseFloat(i.temperature)).filter(n => !isNaN(n));
+      if (!temps.length) return { avg: '-', max: '-', min: '-' };
+      return {
+        avg: (temps.reduce((a,b) => a+b, 0) / temps.length).toFixed(1),
+        max: Math.max(...temps).toFixed(1),
+        min: Math.min(...temps).toFixed(1)
+      };
+    }
+    function updateStats(data) {
+      const s = calculateStats(data);
+      document.getElementById('avgTemp').textContent = s.avg !== '-' ? `${s.avg} °C` : '-';
+      document.getElementById('maxTemp').textContent = s.max !== '-' ? `${s.max} °C` : '-';
+      document.getElementById('minTemp').textContent = s.min !== '-' ? `${s.min} °C` : '-';
+    }
+
+    // ====== เรียก API ======
+    async function loadData(month, year) {
+      showLoading('กำลังโหลดข้อมูล...');
+      const tableBody = document.getElementById('temperatureData');
+      tableBody.innerHTML = '<tr><td colspan="4" class="py-4 text-center" style="color: var(--blue-500);"><i class="fas fa-circle-notch fa-spin mr-2"></i> กำลังเชื่อมต่อข้อมูล...</td></tr>';
+      try {
+        const res = await api('list');
+        if (res.status === 'error') throw new Error(res.message);
+        temperatureData = res.data;
+        filteredData = filterDataByMonthYear(temperatureData, month, year);
+        renderData(filteredData);
+        updateChart(filteredData);
+        updateStats(filteredData);
+        document.getElementById('aiResultArea').classList.add('hidden');
+      } catch (e) {
+        tableBody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-red-500">❌ ดึงข้อมูลไม่ได้:<br>${esc(e.message)}</td></tr>`;
+      }
+      hideLoading();
+    }
+
+    async function addRecord(formData) {
+      document.getElementById('confirmModal').classList.add('hidden');
+      showLoading('กำลังส่งข้อมูล...');
+      document.getElementById('submitBtn').disabled = true;
+      document.getElementById('submitConfirm').disabled = true;
+      try {
+        const r = await api('add', { payload: formData });
+        if (r.status === 'success') {
+          showAlert('บันทึกข้อมูลเรียบร้อยแล้ว');
+          document.getElementById('temperatureForm').reset();
+          setCurrentDateTime();
+          hideLoading();
+          await loadData(selectedMonth, selectedYear);
+        } else { hideLoading(); alert('เกิดข้อผิดพลาด: ' + r.message); }
+      } catch (e) { hideLoading(); alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์'); }
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('submitConfirm').disabled = false;
+    }
+
+    async function updateRecord(formData) {
+      showLoading('กำลังแก้ไขข้อมูล...');
+      document.getElementById('submitEdit').disabled = true;
+      try {
+        const r = await api('update', { payload: formData });
+        if (r.status === 'success') {
+          document.getElementById('editModal').classList.add('hidden');
+          showAlert('แก้ไขข้อมูลเรียบร้อยแล้ว');
+          hideLoading();
+          await loadData(selectedMonth, selectedYear);
+        } else { hideLoading(); alert('เกิดข้อผิดพลาด: ' + r.message); }
+      } catch (e) { hideLoading(); alert('เชื่อมต่อล้มเหลว'); }
+      document.getElementById('submitEdit').disabled = false;
+    }
+
+    async function deleteRecord(id) {
+      showLoading('กำลังลบข้อมูล...');
+      try {
+        const r = await api('delete', { id });
+        if (r.status === 'success') {
+          showAlert('ลบข้อมูลเรียบร้อยแล้ว');
+          hideLoading();
+          await loadData(selectedMonth, selectedYear);
+        } else { hideLoading(); alert('เกิดข้อผิดพลาด: ' + r.message); }
+      } catch (e) { hideLoading(); alert('เชื่อมต่อล้มเหลว'); }
+    }
+
+    function renderData(data) {
+      const tableBody = document.getElementById('temperatureData');
+      if (!data || data.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-gray-500">ไม่พบข้อมูลในเดือนนี้</td></tr>';
+        return;
+      }
+      tableBody.innerHTML = '';
+      [...data].sort((a, b) => b.id - a.id).forEach(item => {
+        const st = checkTemperatureStatus(item.temperature);
+        const row = document.createElement('tr');
+        row.className = 'border-b hover:bg-gray-50';
+        row.innerHTML = `
+          <td class="py-3 px-3 text-sm">${esc(extractDayFromDate(item.date))}</td>
+          <td class="py-3 px-3 text-sm"><span class="px-2 py-1 rounded-full ${st.class}">${esc(item.temperature)} °C</span></td>
+          <td class="py-3 px-3 text-sm">${esc(item.inspector)}</td>
+          <td class="py-3 px-3 text-center"><button class="view-btn" style="color: var(--blue-600);" data-id="${item.id}"><i class="fas fa-eye"></i></button></td>`;
+        tableBody.appendChild(row);
+      });
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', function() { showDetails(parseInt(this.getAttribute('data-id'))); });
+      });
+    }
+
+    function updateChart(data) {
+      const ctx = document.getElementById('temperatureChart').getContext('2d');
+      if (chart) chart.destroy();
+      const sorted = [...data].sort((a, b) => new Date(convertToISODate(a.date)) - new Date(convertToISODate(b.date)));
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: sorted.map(i => extractDayFromDate(i.date)),
+          datasets: [{
+            label: 'อุณหภูมิ (°C)', data: sorted.map(i => parseFloat(i.temperature)),
+            borderColor: '#259a85', backgroundColor: 'rgba(37,154,133,0.1)', borderWidth: 2, tension: 0.3,
+            pointBackgroundColor: c => { const v = c.dataset.data[c.dataIndex]; return v < TEMP_MIN ? '#047857' : (v > TEMP_MAX ? '#dc2626' : '#259a85'); },
+            pointRadius: 5, pointHoverRadius: 7, fill: true
+          }]
         },
-        records: selectedData
-      };
-
-      Swal.fire({
-        title: 'กำลังบันทึกข้อมูล...',
-        text: 'กำลังส่งข้อมูลไปยัง Google Apps Script',
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading()
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { title: c => `วันที่ ${extractDayFromDate(sorted[c[0].dataIndex].date)}` } } },
+          scales: { y: { min: -1, max: 12, grid: { color: 'rgba(0,0,0,0.05)' } }, x: { grid: { display: false } } }
+        }
       });
+    }
 
-      try {
-        await fetch(GAS_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(bodyPayload)
-        });
-
-        setSyncBadge('บันทึกข้อมูลเรียบร้อยแล้ว');
-        Swal.fire({
-          icon: 'success',
-          title: 'บันทึกข้อมูลเรียบร้อย',
-          text: `บันทึกข้อมูลย้อนหลัง ${backCount} เดือนเข้าสู่ระบบเรียบร้อยแล้ว`,
-          confirmButtonColor: '#0d9488'
-        });
-      } catch (err) {
-        setSyncBadge('บันทึกไม่สำเร็จ', true);
-        Swal.fire({
-          icon: 'error',
-          title: 'เกิดข้อผิดพลาดในการบันทึก',
-          text: err.message || 'กรุณาลองใหม่อีกครั้ง',
-          confirmButtonColor: '#0d9488'
-        });
+    function showDetails(id) {
+      const r = temperatureData.find(i => i.id === id);
+      currentRecordId = id;
+      if (r) {
+        const st = checkTemperatureStatus(r.temperature);
+        document.getElementById('detail-date').textContent = formatDateForDisplay(r.date);
+        document.getElementById('detail-time').textContent = formatTimeForDisplay(r.time);
+        document.getElementById('detail-temperature').textContent = `${r.temperature} °C`;
+        document.getElementById('detail-inspector').textContent = r.inspector;
+        document.getElementById('detail-notes').textContent = r.notes || '-';
+        document.getElementById('detail-status').textContent = st.status;
+        document.getElementById('detail-status').className = st.class + ' px-2 py-1 rounded-full';
+        document.getElementById('detailsModal').classList.remove('hidden');
+      }
+    }
+    function showEditForm(id) {
+      const r = temperatureData.find(i => i.id === id);
+      if (r) {
+        document.getElementById('edit-id').value = r.id;
+        document.getElementById('edit-date').value = convertToISODate(r.date);
+        document.getElementById('edit-time').value = r.time;
+        document.getElementById('edit-temperature').value = r.temperature;
+        document.getElementById('edit-inspector').value = r.inspector;
+        document.getElementById('edit-notes').value = r.notes || '';
+        document.getElementById('detailsModal').classList.add('hidden');
+        document.getElementById('editModal').classList.remove('hidden');
+      }
+    }
+    function showPasswordModal(action) {
+      currentAction = action;
+      document.getElementById('passwordModalTitle').textContent = action === 'edit' ? 'ยืนยันรหัสผ่านเพื่อแก้ไข' : 'ยืนยันรหัสผ่านเพื่อลบ';
+      document.getElementById('detailsModal').classList.add('hidden');
+      document.getElementById('passwordModal').classList.remove('hidden');
+    }
+    function verifyPassword() {
+      if (document.getElementById('actionPassword').value === '1234') {
+        document.getElementById('passwordModal').classList.add('hidden');
+        document.getElementById('actionPassword').value = '';
+        currentAction === 'edit' ? showEditForm(currentRecordId) : deleteRecord(currentRecordId);
+      } else { alert('รหัสผ่านไม่ถูกต้อง'); }
+    }
+    function showConfirmation(f) {
+      const st = checkTemperatureStatus(f.temperature);
+      document.getElementById('confirm-date').textContent = formatDateForDisplay(f.date);
+      document.getElementById('confirm-time').textContent = formatTimeForDisplay(f.time);
+      document.getElementById('confirm-temperature').textContent = `${f.temperature} °C`;
+      document.getElementById('confirm-inspector').textContent = f.inspector;
+      document.getElementById('confirm-notes').textContent = f.notes || '-';
+      document.getElementById('confirm-status').textContent = st.status;
+      document.getElementById('confirm-status').className = st.class + ' px-2 py-1 rounded-full';
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+    function setCurrentDateTime() {
+      const t = new Date();
+      const local = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+      document.getElementById('date').value = local.split('T')[0];
+      document.getElementById('time').value = local.split('T')[1].slice(0, 5);
+    }
+    function populateYearOptions() {
+      const sel = document.getElementById('yearSelect');
+      const cy = new Date().getFullYear();
+      for (let y = cy - 5; y <= cy + 1; y++) {
+        const o = document.createElement('option');
+        o.value = y; o.textContent = y;
+        if (y === cy) o.selected = true;
+        sel.appendChild(o);
       }
     }
 
-    function renderPages() {
-      const startVal = document.getElementById('startMonth').value || '2026-12';
-      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
-      const locationName = document.getElementById('locationName').value || '-';
-      const minTemp = parseFloat(document.getElementById('minTemp').value);
-      const maxTemp = parseFloat(document.getElementById('maxTemp').value);
+    // ====== PDF (A4 แนวนอน หน้าละ 1 เดือน) ======
+    function recordsOfMonth(m, y) {
+      return filterDataByMonthYear(temperatureData, m, y).sort((a, b) => {
+        const pa = parseYMD(a.date), pb = parseYMD(b.date);
+        return (pa.d - pb.d) || String(a.time).localeCompare(String(b.time));
+      });
+    }
 
-      const months = getMonthList(startVal, backCount);
-      const store = loadLocal();
-      const wrapper = document.getElementById('report-wrapper');
-      wrapper.innerHTML = '';
-
-      months.forEach((mObj, pageIdx) => {
-        const monthData = store[mObj.key] || {};
-        const pageEl = document.createElement('section');
-        pageEl.className = 'a4-landscape-page';
-        pageEl.dataset.monthKey = mObj.key;
-
-        let dayHeaderHtml = `<th style="width:86px;" rowspan="2">รายการบันทึก</th>`;
-        let dowRowHtml = '';
-
-        for (let day = 1; day <= 31; day++) {
-          if (day <= mObj.daysInMonth) {
-            const dow = new Date(mObj.year, mObj.month, day).getDay();
-            const isWeekend = (dow === 0 || dow === 6);
-            const wkClass = isWeekend ? 'weekend-col' : '';
-            dayHeaderHtml += `<th class="${wkClass}">${day}</th>`;
-            dowRowHtml += `<th class="${wkClass}" style="font-size:8pt;">${THAI_DAYS_SHORT[dow]}</th>`;
-          } else {
-            dayHeaderHtml += `<th style="background:#f1f5f9;color:#94a3b8;">-</th>`;
-            dowRowHtml += `<th style="background:#f1f5f9;color:#94a3b8;">-</th>`;
-          }
+    function tableHtml(rows) {
+      let h = `<table><colgroup><col style="width:52px"><col style="width:52px"><col style="width:62px"><col style="width:120px"><col></colgroup>
+        <thead><tr><th>วันที่</th><th>เวลา</th><th>°C</th><th>ผู้ตรวจสอบ</th><th>หมายเหตุ</th></tr></thead><tbody>`;
+      for (let i = 0; i < ROWS_PER_COL; i++) {
+        const r = rows[i];
+        if (r) {
+          const t = parseFloat(r.temperature);
+          const cls = t < TEMP_MIN ? 'pdf-low' : (t > TEMP_MAX ? 'pdf-bad' : '');
+          h += `<tr><td class="c">${esc(extractDayFromDate(r.date))}</td><td class="c">${esc(formatTimeForDisplay(r.time))}</td><td class="c ${cls}">${esc(r.temperature)}</td><td>${esc(r.inspector)}</td><td>${esc(r.notes)}</td></tr>`;
+        } else {
+          h += '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
         }
+      }
+      return h + '</tbody></table>';
+    }
 
-        const rowsConfig = [
-          { id: 'am', label: 'เช้า (°C)' },
-          { id: 'pm', label: 'บ่าย (°C)' },
-          { id: 'min', label: 'ต่ำสุด (°C)' },
-          { id: 'max', label: 'สูงสุด (°C)' },
-          { id: 'staff', label: 'ผู้ตรวจ' }
-        ];
-
-        let bodyRowsHtml = '';
-        rowsConfig.forEach(r => {
-          let cellsHtml = `<td class="label-col">${r.label}</td>`;
-          for (let day = 1; day <= 31; day++) {
-            if (day <= mObj.daysInMonth) {
-              const cellKey = `${day}_${r.id}`;
-              const val = monthData[cellKey] || '';
-              const isTempRow = (r.id === 'am' || r.id === 'pm' || r.id === 'min' || r.id === 'max');
-              const outRange = isTempRow && checkTempRange(val, minTemp, maxTemp);
-              const alertClass = outRange ? 'out-of-range' : '';
-
-              cellsHtml += `
-                <td class="editable-cell ${alertClass}">
-                  <input
-                    type="text"
-                    class="cell-input ${alertClass}"
-                    value="${escapeAttr(val)}"
-                    data-month="${mObj.key}"
-                    data-cell="${cellKey}"
-                    data-temp="${isTempRow ? '1' : '0'}"
-                    onchange="handleCellChange(this)"
-                  />
-                </td>
-              `;
-            } else {
-              cellsHtml += `<td style="background:#f8fafc;"></td>`;
-            }
-          }
-          bodyRowsHtml += `<tr>${cellsHtml}</tr>`;
-        });
-
-        const noteVal = monthData['_note'] || '';
-
-        pageEl.innerHTML = `
+    function buildPageHtml(m, y, recs, chunk, pageNo, pageCount) {
+      const s = calculateStats(recs);
+      const out = recs.filter(r => { const t = parseFloat(r.temperature); return t < TEMP_MIN || t > TEMP_MAX; }).length;
+      const left = chunk.slice(0, ROWS_PER_COL);
+      const right = chunk.slice(ROWS_PER_COL);
+      const stat = (label, val, color) => `<div style="flex:1;border-left:4px solid #259a85;background:#f0fbf8;padding:6px 12px;border-radius:6px;"><div style="font-size:11px;color:#555;">${label}</div><div style="font-size:18px;font-weight:600;color:${color};">${val}</div></div>`;
+      const today = new Date();
+      return `<div class="pdf-page">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #259a85;padding-bottom:8px;margin-bottom:12px;">
           <div>
-            <div class="doc-title">แบบบันทึกอุณหภูมิประจำเดือน ${mObj.thaiMonth} พ.ศ. ${mObj.thaiYear}</div>
-            <div class="doc-meta">
-              <div><strong>จุดตรวจวัด:</strong> <span class="meta-location">${escapeHtml(locationName)}</span></div>
-              <div><strong>ช่วงอุณหภูมิปกติ:</strong> ${minTemp} – ${maxTemp} °C</div>
-              <div><strong>แผ่นที่:</strong> ${pageIdx + 1} / ${months.length}</div>
-            </div>
-
-            <table class="temp-table">
-              <thead>
-                <tr>${dayHeaderHtml}</tr>
-                <tr>${dowRowHtml}</tr>
-              </thead>
-              <tbody>
-                ${bodyRowsHtml}
-              </tbody>
-            </table>
+            <div style="font-size:20px;font-weight:600;color:#176358;">บันทึกอุณหภูมิตู้เย็นยา หน่วยไตเทียม</div>
+            <div style="font-size:13px;color:#555;">สถาบันบำราศนราดูร · เกณฑ์ปกติ ${TEMP_MIN}–${TEMP_MAX} °C</div>
           </div>
-
-          <div class="doc-footer">
-            <div style="flex:1; margin-right:20px;">
-              <strong>หมายเหตุ / การแก้ไขเมื่ออุณหภูมิออกนอกเกณฑ์:</strong>
-              <input
-                type="text"
-                class="form-control form-control-sm mt-1"
-                style="border-radius:6px; font-size:10pt;"
-                placeholder="บันทึกการดำเนินการแก้ไข (ถ้ามี)..."
-                value="${escapeAttr(noteVal)}"
-                data-month="${mObj.key}"
-                onchange="handleNoteChange(this)"
-              />
-            </div>
-            <div class="sign-box">
-              <div>ลงชื่อ ....................................................... ผู้รับรองผล</div>
-              <div class="text-muted" style="font-size:9.5pt;">หัวหน้าหน่วยงาน / ผู้รับผิดชอบ</div>
-            </div>
+          <div style="text-align:right;">
+            <div style="font-size:22px;font-weight:600;color:#1b7a6b;">${THAI_MONTHS[m-1]} ${y + 543}</div>
+            <div style="font-size:11px;color:#777;">หน้า ${pageNo}/${pageCount}</div>
           </div>
-        `;
-
-        wrapper.appendChild(pageEl);
-      });
+        </div>
+        <div style="display:flex;gap:10px;margin-bottom:12px;">
+          ${stat('จำนวนบันทึก', recs.length + ' ครั้ง', '#176358')}
+          ${stat('เฉลี่ย', s.avg === '-' ? '-' : s.avg + ' °C', '#176358')}
+          ${stat('สูงสุด', s.max === '-' ? '-' : s.max + ' °C', '#dc2626')}
+          ${stat('ต่ำสุด', s.min === '-' ? '-' : s.min + ' °C', '#047857')}
+          ${stat('ผิดปกติ', out + ' ครั้ง', out ? '#dc2626' : '#176358')}
+        </div>
+        ${recs.length === 0
+          ? '<div style="text-align:center;color:#999;font-size:16px;padding-top:140px;">ไม่มีข้อมูลบันทึกในเดือนนี้</div>'
+          : `<div style="display:flex;gap:16px;"><div style="flex:1;">${tableHtml(left)}</div><div style="flex:1;">${tableHtml(right)}</div></div>`}
+        <div style="position:absolute;left:36px;right:36px;bottom:14px;font-size:10px;color:#999;display:flex;justify-content:space-between;">
+          <span>พิมพ์เมื่อ ${today.getDate()}/${today.getMonth()+1}/${today.getFullYear()+543}</span>
+          <span>ตัวเลขสีแดง = สูงกว่า ${TEMP_MAX} °C · สีเขียว = ต่ำกว่า ${TEMP_MIN} °C</span>
+        </div>
+      </div>`;
     }
 
-    function syncMeta() {
-      const locationName = document.getElementById('locationName').value || '-';
-      document.querySelectorAll('.meta-location').forEach(el => {
-        el.textContent = locationName;
-      });
-    }
+    async function generatePdf() {
+      const n = parseInt(document.getElementById('monthsBack').value);
+      const endM = parseInt(document.getElementById('monthSelect').value);
+      const endY = parseInt(document.getElementById('yearSelect').value);
 
-    function handleCellChange(inputEl) {
-      const monthKey = inputEl.dataset.month;
-      const cellKey = inputEl.dataset.cell;
-      const isTemp = inputEl.dataset.temp === '1';
-      const minTemp = parseFloat(document.getElementById('minTemp').value);
-      const maxTemp = parseFloat(document.getElementById('maxTemp').value);
-
-      const store = loadLocal();
-      if (!store[monthKey]) store[monthKey] = {};
-      store[monthKey][cellKey] = inputEl.value.trim();
-      saveLocal(store);
-
-      if (isTemp) {
-        const bad = checkTempRange(inputEl.value.trim(), minTemp, maxTemp);
-        inputEl.classList.toggle('out-of-range', bad);
-        inputEl.parentElement.classList.toggle('out-of-range', bad);
+      // เดือนเรียงจากเก่า -> ใหม่
+      const months = [];
+      for (let i = n - 1; i >= 0; i--) {
+        let m = endM - i, y = endY;
+        while (m < 1) { m += 12; y--; }
+        months.push({ m, y });
       }
-    }
 
-    function handleNoteChange(inputEl) {
-      const monthKey = inputEl.dataset.month;
-      const store = loadLocal();
-      if (!store[monthKey]) store[monthKey] = {};
-      store[monthKey]['_note'] = inputEl.value;
-      saveLocal(store);
-    }
-
-    function fillDemoData() {
-      const startVal = document.getElementById('startMonth').value || '2026-12';
-      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
-      const months = getMonthList(startVal, backCount);
-      const store = loadLocal();
-
-      months.forEach((mObj, idx) => {
-        if (!store[mObj.key]) store[mObj.key] = {};
-        for (let day = 1; day <= mObj.daysInMonth; day++) {
-          store[mObj.key][`${day}_am`] = (4.2 + ((day + idx) % 15) * 0.1).toFixed(1);
-          store[mObj.key][`${day}_pm`] = (4.8 + ((day * 2 + idx) % 18) * 0.1).toFixed(1);
-          store[mObj.key][`${day}_min`] = (3.5 + ((day + idx) % 10) * 0.1).toFixed(1);
-          store[mObj.key][`${day}_max`] = (5.8 + ((day + idx) % 14) * 0.1).toFixed(1);
-          store[mObj.key][`${day}_staff`] = (day % 2 === 0) ? 'อ้อม' : 'สุกัญญา';
-        }
-      });
-
-      saveLocal(store);
-      renderPages();
-    }
-
-    async function exportLandscapePDF() {
-      const startVal = document.getElementById('startMonth').value || '2026-12';
-      const backCount = parseInt(document.getElementById('backMonths').value, 10) || 6;
-      const fileName = `บันทึกอุณหภูมิ_ย้อนหลัง_${backCount}_เดือน_${startVal}.pdf`;
-
-      Swal.fire({
-        title: 'กำลังสร้างไฟล์ PDF (A4 แนวนอน)...',
-        html: `กำลังจัดหน้าจำนวน <b>${backCount}</b> แผ่น กรุณารอสักครู่`,
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading()
-      });
-
-      const tempContainer = document.createElement('div');
-      tempContainer.style.position = 'fixed';
-      tempContainer.style.left = '-9999px';
-      tempContainer.style.top = '0';
-      tempContainer.style.width = '297mm';
-
-      const pages = document.querySelectorAll('#report-wrapper .a4-landscape-page');
-      pages.forEach((p, index) => {
-        const clone = p.cloneNode(true);
-        const origInputs = p.querySelectorAll('input');
-        const cloneInputs = clone.querySelectorAll('input');
-        origInputs.forEach((inp, i) => {
-          if (cloneInputs[i]) cloneInputs[i].setAttribute('value', inp.value);
-        });
-
-        clone.style.width = '297mm';
-        clone.style.height = '209.5mm';
-        clone.style.minHeight = '209.5mm';
-        clone.style.margin = '0';
-        clone.style.padding = '8mm 10mm';
-        clone.style.boxShadow = 'none';
-        clone.style.borderRadius = '0';
-        if (index < pages.length - 1) {
-          clone.style.pageBreakAfter = 'always';
-          clone.style.breakAfter = 'page';
-        }
-        tempContainer.appendChild(clone);
-      });
-
-      document.body.appendChild(tempContainer);
-
-      const opt = {
-        margin: 0,
-        filename: fileName,
-        image: { type: 'jpeg', quality: 0.96 },
-        html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-        pagebreak: { mode: ['css', 'legacy'] }
-      };
-
+      showLoading('กำลังสร้าง PDF...');
       try {
-        await html2pdf().set(opt).from(tempContainer).save();
-        Swal.fire({
-          icon: 'success',
-          title: 'สร้างไฟล์ PDF สำเร็จ',
-          text: `ดาวน์โหลดไฟล์ "${fileName}" (${backCount} แผ่น A4 แนวนอน) แล้ว สามารถส่งเข้า LINE ได้ทันที`,
-          confirmButtonColor: '#0d9488'
+        // โหลดข้อมูลล่าสุดก่อน
+        const res = await api('list');
+        if (res.status === 'error') throw new Error(res.message);
+        temperatureData = res.data;
+        await document.fonts.ready;
+
+        const pages = [];
+        months.forEach(({ m, y }) => {
+          const recs = recordsOfMonth(m, y);
+          const per = ROWS_PER_COL * 2;
+          const count = Math.max(1, Math.ceil(recs.length / per));
+          for (let p = 0; p < count; p++) pages.push({ m, y, recs, chunk: recs.slice(p * per, (p + 1) * per), p: p + 1, c: count });
         });
-      } catch (err) {
-        Swal.fire({
-          icon: 'error',
-          title: 'เกิดข้อผิดพลาดในการสร้าง PDF',
-          text: err.message || 'กรุณาลองใหม่อีกครั้ง'
-        });
-      } finally {
-        document.body.removeChild(tempContainer);
+
+        const stage = document.getElementById('pdfStage');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+        for (let i = 0; i < pages.length; i++) {
+          document.getElementById('loadingMessage').textContent = `กำลังสร้าง PDF ${i + 1}/${pages.length}`;
+          const pg = pages[i];
+          stage.innerHTML = buildPageHtml(pg.m, pg.y, pg.recs, pg.chunk, pg.p, pg.c);
+          const canvas = await html2canvas(stage.firstElementChild, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          if (i > 0) pdf.addPage('a4', 'landscape');
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 297, 210);
+        }
+        stage.innerHTML = '';
+
+        const first = months[0], last = months[months.length - 1];
+        const name = `อุณหภูมิตู้เย็นยา_${String(first.m).padStart(2,'0')}-${first.y}` + (n > 1 ? `_ถึง_${String(last.m).padStart(2,'0')}-${last.y}` : '') + '.pdf';
+        const blob = pdf.output('blob');
+        pdfFile = new File([blob], name, { type: 'application/pdf' });
+        hideLoading();
+        await sharePdf(true);
+      } catch (e) {
+        hideLoading();
+        alert('สร้าง PDF ไม่สำเร็จ: ' + e.message);
       }
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[s]));
+    function downloadPdf() {
+      if (!pdfFile) return;
+      const url = URL.createObjectURL(pdfFile);
+      const a = document.createElement('a');
+      a.href = url; a.download = pdfFile.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
-    function escapeAttr(str) {
-      return String(str).replace(/"/g, '&quot;');
+    // auto=true: ลองแชร์ทันที ถ้าไม่ได้ให้แสดงหน้าต่างให้กดเอง
+    async function sharePdf(auto) {
+      if (!pdfFile) return;
+      const canShare = navigator.canShare && navigator.canShare({ files: [pdfFile] });
+      if (canShare) {
+        try {
+          await navigator.share({ files: [pdfFile], title: pdfFile.name });
+          document.getElementById('pdfReadyModal').classList.add('hidden');
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return; // ผู้ใช้ปิดเอง
+        }
+      }
+      if (auto) {
+        document.getElementById('pdfReadyName').textContent = pdfFile.name;
+        document.getElementById('pdfReadyInfo').textContent = `${(pdfFile.size / 1024).toFixed(0)} KB`;
+        document.getElementById('pdfShareBtn').style.display = canShare ? '' : 'none';
+        document.getElementById('pdfReadyModal').classList.remove('hidden');
+        if (!canShare) downloadPdf();
+      }
     }
+
+    // ====== เริ่มทำงาน ======
+    document.addEventListener('DOMContentLoaded', function() {
+      populateYearOptions();
+      const cm = new Date().getMonth() + 1;
+      document.getElementById('monthSelect').value = cm;
+      setCurrentDateTime();
+      selectedMonth = cm;
+      selectedYear = new Date().getFullYear();
+      loadData(selectedMonth, selectedYear);
+
+      document.getElementById('pdfBtn').addEventListener('click', generatePdf);
+      document.getElementById('pdfShareBtn').addEventListener('click', () => sharePdf(false));
+      document.getElementById('pdfDownloadBtn').addEventListener('click', downloadPdf);
+      document.getElementById('pdfCloseBtn').addEventListener('click', () => document.getElementById('pdfReadyModal').classList.add('hidden'));
+
+      document.getElementById('voiceToggleBtn').addEventListener('click', function() {
+        isVoiceEnabled = !isVoiceEnabled;
+        const icon = document.getElementById('voiceIcon');
+        if (isVoiceEnabled) {
+          this.className = 'bg-teal-100 text-teal-700 px-3 py-2 rounded-lg text-sm transition hover:shadow';
+          icon.className = 'fas fa-volume-up';
+        } else {
+          this.className = 'bg-red-100 text-red-600 px-3 py-2 rounded-lg text-sm transition hover:shadow';
+          icon.className = 'fas fa-volume-mute';
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+      });
+
+      document.getElementById('aiAnalyzeBtn').addEventListener('click', async function() {
+        if (!filteredData || filteredData.length === 0) { alert('ไม่มีข้อมูลให้วิเคราะห์ในเดือนนี้ครับ กรุณาเลือกเดือนที่มีการบันทึกข้อมูล'); return; }
+        const ms = document.getElementById('monthSelect');
+        const monthText = ms.options[ms.selectedIndex].text + ' ' + selectedYear;
+        const btn = this, area = document.getElementById('aiResultArea');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังคิด...';
+        area.classList.add('hidden');
+        try {
+          const res = await api('analyze', { dataJson: JSON.stringify(filteredData), monthText });
+          if (res.status === 'success') {
+            area.innerHTML = esc(res.text).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            area.classList.remove('hidden');
+            if (isVoiceEnabled && 'speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(res.text.replace(/[*#]/g, ''));
+              u.lang = 'th-TH'; u.rate = 1.0;
+              window.speechSynthesis.speak(u);
+            }
+          } else { alert('เกิดข้อผิดพลาดจาก AI: ' + res.message); }
+        } catch (e) { alert('การเชื่อมต่อล้มเหลว'); }
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-robot mr-2"></i>วิเคราะห์เดือนนี้';
+      });
+
+      document.getElementById('temperatureForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        showConfirmation({
+          date: document.getElementById('date').value, time: document.getElementById('time').value,
+          temperature: document.getElementById('temperature').value, inspector: document.getElementById('inspector').value,
+          notes: document.getElementById('notes').value
+        });
+      });
+      document.getElementById('submitConfirm').addEventListener('click', function() {
+        addRecord({
+          date: document.getElementById('date').value, time: document.getElementById('time').value,
+          temperature: document.getElementById('temperature').value, inspector: document.getElementById('inspector').value,
+          notes: document.getElementById('notes').value
+        });
+      });
+      document.getElementById('cancelConfirm').addEventListener('click', () => document.getElementById('confirmModal').classList.add('hidden'));
+      document.getElementById('closeDetails').addEventListener('click', () => document.getElementById('detailsModal').classList.add('hidden'));
+      document.getElementById('editBtn').addEventListener('click', () => showPasswordModal('edit'));
+      document.getElementById('deleteBtn').addEventListener('click', () => showPasswordModal('delete'));
+      document.getElementById('confirmPassword').addEventListener('click', verifyPassword);
+      document.getElementById('cancelPassword').addEventListener('click', () => {
+        document.getElementById('passwordModal').classList.add('hidden');
+        document.getElementById('detailsModal').classList.remove('hidden');
+      });
+      document.getElementById('editForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        updateRecord({
+          id: document.getElementById('edit-id').value, date: document.getElementById('edit-date').value,
+          time: document.getElementById('edit-time').value, temperature: document.getElementById('edit-temperature').value,
+          inspector: document.getElementById('edit-inspector').value, notes: document.getElementById('edit-notes').value
+        });
+      });
+      document.getElementById('cancelEdit').addEventListener('click', () => document.getElementById('editModal').classList.add('hidden'));
+      document.getElementById('fetchDataBtn').addEventListener('click', function() {
+        selectedMonth = document.getElementById('monthSelect').value;
+        selectedYear = document.getElementById('yearSelect').value;
+        loadData(selectedMonth, selectedYear);
+      });
+    });
   </script>
 </body>
 </html>
